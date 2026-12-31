@@ -1,0 +1,41 @@
+# Private machine state and credentials
+.local/
+.private/
+.env
+.env.*
+!.env.example
+secrets/
+credentials*.json
+local.properties
+*.jks
+*.keystore
+*.pem
+*.key
+
+# Personal finance records and exports
+actual-data/
+data/
+statements/
+backups/
+exports/
+*.sqlite*
+*.db
+*.db-*
+*.csv
+*.ofx
+*.qif
+*.log
+!tests/fixtures/synthetic/*.csv
+
+# Local builds and tooling
+.gradle/
+.kotlin/
+.idea/
+**/build/
+node_modules/
+dist/
+coverage/
+.venv/
+__pycache__/
+.DS_Store
+Thumbs.db
