@@ -12,9 +12,9 @@
 | --- | --- |
 | `mvn -B -ntp -f android/pom.xml -Pandroid-compile clean test` | Compiled app, debug fixture and instrumentation sources against API 35. All 11 JVM tests passed, including the amount-free browser alert and source filter. |
 | Local Android packaging | AAPT2, D8 and apksig produced 0.1.1 app and instrumentation APKs with verified v2 and v3 signatures. The debug launcher now has an explicit opt-in for its synthetic notification source. |
-| `npm --prefix laptop run check` and `npm --prefix laptop test` | Strict TypeScript check and 18 tests passed. The isolated Actual import test can log a deliberately unauthenticated upload warning. |
+| `npm --prefix laptop run check` and `npm --prefix laptop test` | Strict TypeScript check and 21 tests passed. The isolated Actual import test can log a deliberately unauthenticated upload warning. |
 | API lab | Two Chrome windows on the laptop saw payment, categorisation, retry and reset without reloading. A phone browser also submitted synthetic payments over private HTTPS. |
-| [Notification check](android/README.md#test-capture-without-a-purchase) | Headless Chrome at 390 px over private HTTPS verified the denied path, scoped worker and one accepted notification request with the expected title and body. Android delivery and capture remain unverified. |
+| [Notification check](android/README.md#test-capture-without-a-purchase) | Headless Chrome at 390 px over private HTTPS verified the denied path and two successive notification requests. Chrome accepted both but reported no active notification in headless mode. Android delivery and capture remain unverified. |
 | `npm --prefix laptop run test:sync` | An authenticated local Actual server accepted two equal purchases, a correction and retries. A second client verified the resulting entries. |
 | Dashboard | Synthetic Chrome checks at 390 and 1,280 pixels covered unlock, month selection, spending, layout and lock. |
 | Private HTTPS | Both the summary and sync routes rejected missing credentials. An Android preview paired, completed a manual sync and displayed the expected phone budget. |

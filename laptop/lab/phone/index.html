@@ -18,20 +18,24 @@
       <header class="intro">
         <p class="eyebrow">Android · Notification capture</p>
         <h1>Test without spending</h1>
-        <p>One Chrome alert with no amount. Your budget stays the same. Google Wallet delivery still needs a separate check.</p>
+        <p>Check Chrome first, then try capture in Tap to Budget. The alert has no amount and leaves your budget unchanged.</p>
       </header>
-      <section class="panel" aria-labelledby="setup-title">
-        <h2 id="setup-title">1. Allow Chrome briefly</h2>
-        <p>In Tap to Budget → <strong>Settings</strong>, enable <strong>Capture purchases from allowed sources</strong>. Select <strong>Choose installed app → Chrome → Allow</strong>.</p>
-        <p>Other Chrome notifications can also be read until you remove this source.</p>
-      </section>
       <section class="panel controls" aria-labelledby="send-title">
-        <h2 id="send-title">2. Send one test alert</h2>
-        <p>Allow notifications for this page if Chrome asks. Look in your notification shade for <strong>TEST MARKET</strong>.</p>
+        <h2 id="send-title">1. Check Chrome delivery</h2>
+        <p>Leave Chrome off the allowed sources list for now. Allow notifications for this site if prompted. Swipe down from the top of your phone and look for <strong>TEST MARKET</strong>.</p>
         <div class="buttons">
           <button type="button" id="post" class="primary">Send test alert</button>
         </div>
         <p id="feedback" class="feedback" role="status"></p>
+        <details>
+          <summary>No alert on your phone?</summary>
+          <p>Use a regular Chrome tab. In Android, check <strong>Settings → Apps → Chrome → Notifications</strong>. In Chrome, tap the site controls beside the address → <strong>Permissions → Notifications</strong>. Check this site, then try again.</p>
+        </details>
+      </section>
+      <section class="panel" aria-labelledby="setup-title">
+        <h2 id="setup-title">2. Test capture once</h2>
+        <p>Only after you see the alert, dismiss it. In Tap to Budget → <strong>Settings</strong>, enable <strong>Capture purchases from allowed sources</strong> and select <strong>Choose installed app → Chrome → Allow</strong>.</p>
+        <p>Come back here and tap <strong>Send again</strong>. Other Chrome alerts can also be read until you remove Chrome.</p>
       </section>
       <section class="panel" aria-labelledby="review-title">
         <h2 id="review-title">3. Remove Chrome and check</h2>

@@ -51,6 +51,20 @@ dd {
 .phone-check .buttons {
   grid-template-columns: 1fr;
 }
+.phone-check details {
+  margin-top: 12px;
+  font-size: .9rem;
+}
+.phone-check summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.phone-check #feedback:not(:empty) {
+  background: #edf3e8;
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 8px;
+}
 .phone-check strong {
   color: var(--ink);
   overflow-wrap: anywhere;
