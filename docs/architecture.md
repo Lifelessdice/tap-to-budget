@@ -1,12 +1,13 @@
 # Architecture and reuse decisions
 
-**Working design.** Test the existing Android client and ledger together before committing to a fork. The diagram shows proposed responsibilities. No component has passed the device test yet.
+**Developer preview.** The [candidate review](research.md) identified gaps in source filtering, equal-value purchases and offline rule creation. The Android implementation uses Kotlin, platform views, JobScheduler and SQLite. A loopback Node.js service records each phone revision in SQLite and reconciles statement rows. A dedicated Actual account can mirror that state. The phone owns its edits, so avoid changing mirrored transactions directly in Actual.
 
 ```mermaid
 flowchart LR
     A[Selected payment alerts] --> B[Android capture and local rules]
     B --> C[Offline budget and review]
-    C <-->|Private sync| D[Actual Budget]
+    C <-->|Private sync| D[Laptop sync queue]
+    D --> I[Actual Budget]
     E[Bank CSV] --> D
     D <--> F[Local matching process]
     F -->|Unknown merchant names and category labels| G[Optional ChatGPT suggestions]
@@ -18,15 +19,15 @@ flowchart LR
 
 | Responsibility | First candidate | Decision test |
 | --- | --- | --- |
-| Android | [Tandem for Actual](https://github.com/Nischay-Pro/tandem), Kotlin Multiplatform and Compose | Confirm source filtering, decimal commas, durable offline posting, immediate category rules and private sync. |
+| Android | Kotlin and Android SQLite | Check real payment notifications, restart recovery and private sync. |
 | Budget and reconciliation | [Actual Budget](https://github.com/actualbudget/actual) and its existing dashboard | Demonstrate that pending purchases reduce the total, including uncategorised ones. Verify CSV matching independently of retry protection. |
 | Private hosting | [Actual Docker Compose](https://github.com/actualbudget/actual/blob/master/packages/sync-server/docker-compose.yml) and [Tailscale Serve](https://tailscale.com/docs/solutions/host-private-server-docker) | Bind the service to loopback with authenticated private access. Check restore and network isolation. Consider [ScaleTail](https://github.com/tailscale-dev/ScaleTail/tree/main/services/actual-budget) if a separate network container is needed. |
 | Matching during sync | TypeScript, a supported Node.js release and [Actual's API](https://actualbudget.org/docs/api/reference/) | Use one ledger. Verify rule updates, disconnected retries and correction precedence. |
 | Optional assistance | [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for eligible local apps | Confirm account eligibility with synthetic data. Disable paid fallbacks. A failed request leaves the purchase available for manual review. |
 
-## What needs proving
+## Why a small Android companion
 
-Tandem's [notification path](https://github.com/Nischay-Pro/tandem/blob/main/mobile/composeApp/src/commonMain/kotlin/app/tandemforactual/ui/core/automation/NotificationCapture.kt) may create an entry before a category is available. Trace the resulting budget change offline. If a small change suffices, prefer it over maintaining a separate Android client. Consider a minimal Kotlin companion only if established clients fail the acceptance tests.
+Tandem's [notification path](https://github.com/Nischay-Pro/tandem/blob/main/mobile/composeApp/src/commonMain/kotlin/app/tandemforactual/ui/core/automation/NotificationCapture.kt) can create an entry before a category is available. Its duplicate heuristic can suppress a legitimate second payment. The companion enforces the allowlist before reading text, recognises a replay by the Android event identity and stores a rule immediately on the phone.
 
 Use a stable identity for retrying the same event. Treat a second notification or a CSV row as separate evidence until matched. Equal amounts alone cannot distinguish two purchases. A fixed bill uses its existing reservation. A refund reverses only its matched amount.
 
@@ -35,7 +36,7 @@ Use a stable identity for retrying the same event. Treat a second notification o
 1. Apply the user's choice on the phone immediately. Keep a private record of whether the name was missing, no rule matched or multiple rules disagreed.
 2. At sync, collect distinct merchant names that originally failed recognition, including purchases since corrected. Remove identifiers. Skip entries without a trustworthy merchant name.
 3. If enabled, send only those names and available category labels to ChatGPT. Keep user choices, matching traces, transaction records, timestamps, amounts and notes local. Do not grant tools or web search.
-4. Compare candidate aliases with confirmed local examples. Check that unrelated names still fail to match. Flag broad or conflicting rules for review. Sync accepted changes back to Android. Keep corrections reversible.
+4. Compare a new branch suffix with previous choices locally. Conflicting examples suppress that suggestion. ChatGPT suggests a category for a sanitised name, while the laptop handles comparison with prior corrections. Send exact candidate matches back to Android for review. This is rule learning. No model is trained on transaction history.
 
 ## Integration boundary
 
