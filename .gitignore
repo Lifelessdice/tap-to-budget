@@ -25,6 +25,15 @@ exports/
 *.ofx
 *.qif
 *.log
+*.apk
+*.aab
+*.ttb
+pairing-token
+actual.json
+registration.json
+budget.json
+actual-server/
+actual-cache/
 !tests/fixtures/synthetic/*.csv
 
 # Local builds and tooling

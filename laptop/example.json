@@ -1,0 +1,9 @@
+{
+  "total": 150000,
+  "fixed": 50000,
+  "groceries": 40000,
+  "fun": 30000,
+  "household": 10000,
+  "miscellaneous": 10000,
+  "buffer": 10000
+}

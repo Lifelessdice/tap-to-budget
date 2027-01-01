@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tap to Budget</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="logo" aria-hidden="true">↘</span>Tap to Budget<button type="button" id="lock" hidden>
+        Lock
+      </button>
+    </header>
+    <main>
+      <section id="pair">
+        <h1>Open your budget</h1>
+        <p>Enter the pairing token from the laptop. It stays in this tab until you lock or reload.</p>
+        <form id="login">
+          <label for="token">Pairing token</label
+          ><input type="password" autocomplete="off" id="token" required /><button>Unlock</button>
+        </form>
+      </section>
+      <p role="alert" id="error"></p>
+      <section id="dashboard" hidden>
+        <div class="row">
+          <h1>Spending</h1>
+          <input aria-label="Budget month" type="month" id="period" /><button id="refresh" type="button">
+            Refresh
+          </button>
+        </div>
+        <section class="main">
+          <div class="label">Variable budget left</div>
+          <strong id="remaining"></strong>
+          <p id="pace"></p>
+          <div class="track"><div id="bar"></div></div>
+          <p id="basis"></p>
+        </section>
+        <div class="stats">
+          <div>Recorded spending<b id="spent"></b></div>
+          <div>Awaiting a category<b id="unassigned"></b></div>
+          <div>Cash limit after reserves<b id="safe"></b></div>
+        </div>
+        <h2>Category balances</h2>
+        <div id="categories"></div>
+        <p id="status"></p>
+        <p id="fresh"></p>
+        <p id="notice">
+          Includes pending purchases recorded on this laptop. Purchases still on the phone will appear after
+          sync.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
