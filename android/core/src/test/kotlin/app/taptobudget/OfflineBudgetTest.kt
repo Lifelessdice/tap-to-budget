@@ -58,6 +58,22 @@ class OfflineBudgetTest {
     }
 
     @Test
+    fun browserCaptureCheckLeavesAmountUnknownAndRequiresSelectedSource() {
+        val source = "com.android.chrome"
+        fun parseAlert() = parsePurchaseNotification(
+            "Card purchase: TEST MARKET", "Tap to Budget capture check. No money spent."
+        )
+        val parsed = readAllowedNotification(true, setOf(source), source) { parseAlert() }
+        assertEquals(ParsedPurchase("TEST MARKET", null), parsed)
+        val total = summarizeBudget(100_000, listOf(groceries), listOf(purchase("check", parsed?.amountMinor, null)))
+        assertEquals(100_000L, total.remainingMinor)
+        assertEquals(0L, total.awaitingMinor)
+        var read = false
+        assertNull(readAllowedNotification(true, emptySet(), source) { read = true; parseAlert() })
+        assertFalse(read)
+    }
+
+    @Test
     fun rejectsUnselectedSourcesBeforeReadingContent() {
         var read = false
         val sources = setOf("example.wallet")

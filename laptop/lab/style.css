@@ -29,6 +29,32 @@ dd {
   width: min(100% - 32px, 920px);
   margin-inline: auto;
 }
+.phone-link {
+  margin: 16px 0;
+  font-size: .94rem;
+}
+.phone-link a {
+  color: var(--ink);
+  text-underline-offset: .2em;
+}
+.phone-check {
+  max-width: 620px;
+}
+.phone-check .panel {
+  margin-bottom: 12px;
+}
+.phone-check .panel p {
+  margin-top: 8px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.phone-check .buttons {
+  grid-template-columns: 1fr;
+}
+.phone-check strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
 .top {
   border-bottom: 1px solid var(--line);
 }

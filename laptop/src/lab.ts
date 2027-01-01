@@ -14,6 +14,9 @@ const assets: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html'],
   '/lab/style.css': ['style.css', 'text/css'],
   '/lab/app.js': ['app.js', 'text/javascript'],
+  '/lab/phone/': ['phone/index.html', 'text/html'],
+  '/lab/phone/post.js': ['phone/post.js', 'text/javascript'],
+  '/lab/phone/worker.js': ['phone/worker.js', 'text/javascript'],
 };
 const plan = validatePlan(JSON.parse(readFileSync(new URL('../example.json', import.meta.url), 'utf8')));
 

@@ -10,6 +10,14 @@ For budget calculations, retries and live server responses, start with the [brow
 
 Automatic purchase capture uses Android's notification listener service. [Google Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=en) can block a downloaded APK declaring this service before the app opens, even with capture off by default. If Android blocks the installation, keep the protection enabled and stop the install. Use an isolated Android emulator for native development. A [Google Play internal test](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en) is a separate distribution option for approved testers with a developer account managing the release.
 
+## Test capture without a purchase
+
+Open the [API lab](../README.md#test-the-api-in-a-browser) over private HTTPS in a regular Chrome tab on Android. Follow **Test Android notification capture without spending**. This optional check uses a local [browser notification](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification) because Android reports the app that posted it. It tests the generic capture path. A Wallet transaction still requires separate verification.
+
+1. With notification access granted, enable **Capture purchases from allowed sources**. Only if comfortable allowing all Chrome alerts to be checked briefly, choose **Choose installed app → Chrome → Allow**.
+2. Tap **Send test alert** and allow site notifications if prompted. Check the notification shade for **TEST MARKET**. Immediately use **Remove source** under Chrome in Tap to Budget, even if the notification failed. You can revoke the site's permission in Chrome afterwards.
+3. Check **Purchases → Needs review** for **TEST MARKET** and **Amount needs review**. Leave the amount empty. The phone excludes entries without an amount from spending and the sync queue. Use **Delete purchase → Delete** to clear the review item.
+
 ## Build and checks
 
 Use Gradle 8.9, JDK 17 and an Android SDK with API 35, Build Tools 34.0.0 and platform-tools for APK and device work. From the repository root:
@@ -25,7 +33,7 @@ The instrumentation result reports whether the SQLite scenario passed and uses a
 
 | Host check run | Result |
 | --- | --- |
-| `mvn -B -ntp -f android/pom.xml clean test` | Ten JVM tests cover SEK parsing, package gating, stable event IDs, offline totals, fixed reservations, refunds, exact merchant keys and Stockholm boundaries. |
+| `mvn -B -ntp -f android/pom.xml clean test` | The JVM suite covers SEK parsing, package gating, an alert with no amount, stable event IDs, offline totals, fixed reservations, refunds, exact merchant keys and Stockholm boundaries. |
 | `mvn -B -ntp -f android/pom.xml -Pandroid-compile clean test` | Compiles the main, debug and instrumentation Kotlin against Android API 35 and runs the same JVM suite. API 35 reports deprecated system-bar color setters used on older Android. |
 
 Debug and instrumentation APKs were packaged locally using Maven artifacts, AAPT2, D8 and apksig. Both v2 and v3 signatures were verified. Instrumentation execution remains pending. Gradle, the Android SDK and `adb` were unavailable in the checked environments. Host compilation exercises the Android types. Android runtime permissions, Keystore, on-device SQLite and the live phone-to-laptop HTTPS exchange still need runtime checks.

@@ -1,5 +1,6 @@
 # Private machine state and credentials
 .local/
+.codex-attachments/
 .private/
 .env
 .env.*

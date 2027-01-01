@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tap to Budget · Test alert</title>
+    <link rel="stylesheet" href="/lab/style.css" />
+    <script src="/lab/phone/post.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell top-row">
+        <span class="brand">Tap to Budget</span>
+        <span class="connection">Test only</span>
+      </div>
+    </header>
+    <main class="shell phone-check">
+      <header class="intro">
+        <p class="eyebrow">Android · Notification capture</p>
+        <h1>Test without spending</h1>
+        <p>One Chrome alert with no amount. Your budget stays the same. Google Wallet delivery still needs a separate check.</p>
+      </header>
+      <section class="panel" aria-labelledby="setup-title">
+        <h2 id="setup-title">1. Allow Chrome briefly</h2>
+        <p>In Tap to Budget → <strong>Settings</strong>, enable <strong>Capture purchases from allowed sources</strong>. Select <strong>Choose installed app → Chrome → Allow</strong>.</p>
+        <p>Other Chrome notifications can also be read until you remove this source.</p>
+      </section>
+      <section class="panel controls" aria-labelledby="send-title">
+        <h2 id="send-title">2. Send one test alert</h2>
+        <p>Allow notifications for this page if Chrome asks. Look in your notification shade for <strong>TEST MARKET</strong>.</p>
+        <div class="buttons">
+          <button type="button" id="post" class="primary">Send test alert</button>
+        </div>
+        <p id="feedback" class="feedback" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="review-title">
+        <h2 id="review-title">3. Remove Chrome and check</h2>
+        <p>In <strong>Allowed sources</strong>, tap <strong>Remove source</strong> under Chrome (<strong>com.android.chrome</strong>). Keep Google Wallet.</p>
+        <p>In <strong>Purchases → Needs review</strong>, find <strong>TEST MARKET</strong> with “Amount needs review”. Tap <strong>Delete purchase → Delete</strong> without entering an amount.</p>
+      </section>
+    </main>
+  </body>
+</html>

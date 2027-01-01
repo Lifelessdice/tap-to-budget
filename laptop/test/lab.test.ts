@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createLab } from '../src/lab.ts';
 
+test('capture check only serves its local page, alert and scoped worker', async (t) => {
+  const app = await createLab();
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => {
+    app.close();
+    app.closeAllConnections();
+  });
+  const address = app.address();
+  assert.ok(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port + '/lab/phone/';
+  for (const path of ['', 'post.js', 'worker.js']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type')?.split(';')[0], path ? 'text/javascript' : 'text/html');
+    assert.equal(response.headers.get('service-worker-allowed'), null);
+    assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+    await response.text();
+  }
+  assert.equal((await fetch(base + 'post.js', { method: 'POST' })).status, 404);
+  assert.equal((await fetch(base + 'anything')).status, 404);
+});
+
 test('synthetic lab actions and route isolation', async () => {
   const app = await createLab();
   app.listen(0, '127.0.0.1');
