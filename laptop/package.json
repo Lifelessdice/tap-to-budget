@@ -12,7 +12,8 @@
     "check": "tsc --noEmit",
     "budget": "node src/main.ts",
     "actual": "node src/host.ts",
-    "test:sync": "node test/live-sync.mjs"
+    "test:sync": "node test/live-sync.mjs",
+    "lab": "node --watch src/lab.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

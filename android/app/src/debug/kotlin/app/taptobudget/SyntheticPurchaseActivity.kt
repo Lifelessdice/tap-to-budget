@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.UUID
@@ -16,10 +17,16 @@ import java.util.UUID
 class SyntheticPurchaseActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val store = BudgetStore(this)
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
-                text = "Allow the package $packageName in Tap to Budget to test capture."
+                text = "Synthetic test alerts create local purchase entries when capture is enabled."
+            })
+            addView(CheckBox(context).apply {
+                text = "Allow synthetic alerts from $packageName"
+                isChecked = packageName in store.sources()
+                setOnCheckedChangeListener { _, checked -> store.setSource(packageName, checked) }
             })
             addView(Button(context).apply {
                 text = "Post synthetic 75 SEK purchase"

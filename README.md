@@ -6,6 +6,12 @@ Tap to Budget captures supported payment alerts, calculates monthly allowances o
 
 **Developer preview.** The Android companion and laptop service have synthetic tests. Real Swedish Google Wallet notifications and on-device background sync still need verification.
 
+## Test the API in a browser
+
+With Node.js 24.12 or newer, run `npm ci` and `npm run lab` in `laptop/`. Open the [API lab](http://127.0.0.1:4787/) in two windows. Tap **Pay 75 kr** in one and watch the other update. **Assign groceries** should leave 925 SEK overall and 325 SEK for groceries. **Retry last sync** should keep the purchase count at one. The log shows the HTTP status and elapsed time for each sync and summary request on the laptop.
+
+The lab runs the same API handlers against a separate, in-memory SQLite database with the example plan. All viewers share one demo. **Reset demo** or restarting the process clears it. The lab only accepts preset actions and has no connection to a personal budget, Actual or ChatGPT. To try it on a phone, share the loopback port privately with [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve). Keep it off the public internet. Android notification capture and offline behaviour still require a device test.
+
 ## Try it locally
 
 Use Node.js 24.12 or newer. The example budget is synthetic. Run these commands from a fresh checkout.

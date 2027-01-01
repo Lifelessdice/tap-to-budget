@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tap to Budget · API lab</title>
+    <link rel="stylesheet" href="/lab/style.css" />
+    <script src="/lab/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell top-row">
+        <span class="brand">Tap to Budget</span>
+        <span id="connection" class="connection" role="status">Connecting</span>
+      </div>
+    </header>
+    <main class="shell">
+      <header class="intro">
+        <p class="eyebrow">Developer preview</p>
+        <h1>Payment API lab</h1>
+        <p>
+          Try a payment and watch it sync across screens. This shared demo uses a separate test budget. Your
+          own purchases stay private.
+        </p>
+      </header>
+      <div class="panels">
+        <section class="panel budget" aria-labelledby="budget-title">
+          <h2 id="budget-title">Budget remaining</h2>
+          <p id="remaining" class="total">—</p>
+          <dl class="metrics">
+            <div>
+              <dt>Groceries left</dt>
+              <dd id="groceries">—</dd>
+            </div>
+            <div>
+              <dt>Uncategorised</dt>
+              <dd id="unknown">—</dd>
+            </div>
+            <div>
+              <dt>Purchases</dt>
+              <dd id="count">—</dd>
+            </div>
+          </dl>
+        </section>
+        <section class="panel controls" aria-labelledby="action-title">
+          <h2 id="action-title">Simulate activity</h2>
+          <p>Assign the latest payment to groceries, then retry the sync to check for duplicates.</p>
+          <div class="buttons">
+            <button type="button" class="primary" data-action="purchase">Pay 75 kr</button>
+            <button type="button" data-action="categorise" disabled>Assign groceries</button>
+            <button type="button" data-action="retry" disabled>Retry last sync</button>
+            <button type="button" data-action="reset">Reset demo</button>
+          </div>
+          <p id="feedback" class="feedback" role="status"></p>
+        </section>
+      </div>
+      <section class="panel requests" aria-labelledby="requests-title">
+        <h2 id="requests-title">Live request log</h2>
+        <p id="latest" class="latest">Waiting for the first request.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Request history">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Action</th>
+                <th scope="col">Request</th>
+                <th scope="col">Status</th>
+                <th scope="col">Latency</th>
+              </tr>
+            </thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
