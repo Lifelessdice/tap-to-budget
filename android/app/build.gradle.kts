@@ -11,8 +11,8 @@ android {
         applicationId = "app.taptobudget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         testInstrumentationRunner = "app.taptobudget.OfflineBudgetInstrumentation"
     }
 
@@ -28,4 +28,6 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -14,9 +14,21 @@ import java.time.Instant
 import java.util.concurrent.Executors
 
 class PaymentListener : NotificationListenerService() {
+    override fun onListenerConnected() {
+        CaptureCheck.onConnectionChanged(applicationContext, true)
+    }
+
+    override fun onListenerDisconnected() {
+        CaptureCheck.onConnectionChanged(applicationContext, false)
+    }
+
     override fun onNotificationPosted(event: StatusBarNotification) {
         val app = applicationContext
         val sourcePackage = event.packageName
+        if (sourcePackage == app.packageName) {
+            CaptureCheck.onNotificationPosted(app, event)
+            return
+        }
         worker.execute {
             try {
                 BudgetStore(app).use { store ->
@@ -25,12 +37,11 @@ class PaymentListener : NotificationListenerService() {
                         if (notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) {
                             return@readAllowedNotification null
                         }
-                        val extras = notification.extras ?: return@readAllowedNotification null
-                        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-                        if (sourcePackage in walletPackages) parseWalletNotification(title, body)
-                        else parsePurchaseNotification(title, body)
+                        readPaymentText(notification, if (sourcePackage in walletPackages) {
+                            ::parseWalletNotification
+                        } else {
+                            ::parsePurchaseNotification
+                        })
                     } ?: return@execute
                     val id = notificationPurchaseId(sourcePackage, event.key, event.postTime)
                     val time = Instant.ofEpochMilli(event.postTime)
@@ -75,4 +86,15 @@ class PaymentListener : NotificationListenerService() {
         const val REVIEW_CHANNEL = "purchase-review"
         const val REVIEW_NOTIFICATION = 1
     }
+}
+
+internal fun readPaymentText(
+    notification: Notification,
+    parse: (String, String) -> ParsedPurchase?,
+): ParsedPurchase? {
+    val extras = notification.extras ?: return null
+    val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+    val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+        ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+    return parse(title, body)
 }

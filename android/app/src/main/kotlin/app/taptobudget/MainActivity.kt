@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -56,6 +55,9 @@ class MainActivity : Activity() {
     )
     private var selectedMonth = currentMonth()
     private var screen = Screen.BUDGET
+    private var currentScroll: ScrollView? = null
+    private var renderedScreen: Screen? = null
+    private var renderedMonth: YearMonth? = null
     private val budgetChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = render()
     }
@@ -115,7 +117,14 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REVIEW_PERMISSION_REQUEST) render()
+        if (requestCode == TEST_PERMISSION_REQUEST) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startCaptureCheck()
+            } else {
+                Toast.makeText(this, "Test skipped. The sample preview works without notifications.", Toast.LENGTH_LONG).show()
+            }
+        }
+        if (requestCode == REVIEW_PERMISSION_REQUEST || requestCode == TEST_PERMISSION_REQUEST) render()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -130,11 +139,22 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        if (isFinishing || isDestroyed) return
+        val previousY = if (renderedScreen == screen && renderedMonth == selectedMonth) {
+            currentScroll?.scrollY ?: 0
+        } else 0
         val root = column().apply {
             setBackgroundColor(canvasColor)
             setPadding(dp(16), dp(12), dp(16), 0)
         }
-        root.label("Tap to Budget", 25, bold = true)
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(text("Tap to Budget", 25, bold = true), weighted())
+        if (screen == Screen.SETTINGS) {
+            @Suppress("DEPRECATION")
+            val version = packageManager.getPackageInfo(packageName, 0).versionName
+            heading.label("v$version", 13, color = muted)
+        }
+        root.addView(heading)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val content = column().apply { setPadding(0, dp(8), 0, dp(16)) }
         scroll.addView(content)
@@ -148,10 +168,19 @@ class MainActivity : Activity() {
             }, weighted())
         }
         root.addView(navigation)
-        when (screen) {
-            Screen.BUDGET -> showBudget(content, store.snapshot(selectedMonth))
-            Screen.PURCHASES -> showPurchases(content, store.snapshot(selectedMonth))
-            Screen.SETTINGS -> showSettings(content)
+        try {
+            when (screen) {
+                Screen.BUDGET -> showBudget(content, store.snapshot(selectedMonth))
+                Screen.PURCHASES -> showPurchases(content, store.snapshot(selectedMonth))
+                Screen.SETTINGS -> showSettings(content)
+            }
+        } catch (_: android.database.sqlite.SQLiteException) {
+            content.removeAllViews()
+            content.card().apply {
+                label("Could not open the local budget", 19, bold = true)
+                label("Check free storage and try again. Keep the app installed to preserve unsynced purchases.", 16)
+                addView(button("Try again", primary = true) { render() })
+            }
         }
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener { view, insets ->
@@ -161,6 +190,10 @@ class MainActivity : Activity() {
             }
         }
         setContentView(root)
+        renderedScreen = screen
+        renderedMonth = selectedMonth
+        currentScroll = scroll
+        if (previousY > 0) scroll.post { scroll.scrollTo(0, previousY) }
     }
 
     private fun showMonth(content: LinearLayout) {
@@ -205,6 +238,10 @@ class MainActivity : Activity() {
                 editAmount("Monthly allowance", snapshot.allowanceMinor) { save { store.saveBudget(selectedMonth, it) } }
             })
         }
+        content.addView(button("Payment detection · " + detectionStatus()) {
+            screen = Screen.SETTINGS
+            render()
+        })
         content.label("Categories", 21, bold = true)
         val balances = snapshot.categories.associateBy { it.name }
         for ((id, title) in categories) {
@@ -333,41 +370,114 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun detectionStatus() = when {
+        !hasNotificationAccess() -> "Access off"
+        !store.isCaptureEnabled() -> "Off"
+        !CaptureCheck.connected -> "Listener disconnected"
+        store.sources().isEmpty() -> "Choose a source"
+        else -> "Listening"
+    }
+
+    private fun openAndroidSettings(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, "Open notification settings in Android Settings.", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Android has restricted this setting.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun appNotificationSettings() = openAndroidSettings(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    )
+
+    private fun startCaptureCheck() {
+        if (CaptureCheck.running || !hasNotificationAccess() || !store.isCaptureEnabled()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), TEST_PERMISSION_REQUEST)
+        } else if (getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != true) {
+            appNotificationSettings()
+        } else {
+            CaptureCheck.start(applicationContext)
+            render()
+        }
+    }
+
+    // The preview deliberately uses no BudgetStore, sync client or notification permission.
+    private fun previewSample() {
+        val parsed = parseWalletNotification("TEST MARKET", "75,00 kr")
+        if (parsed?.amountMinor != 7_500L) {
+            Toast.makeText(this, "Could not read the sample payment.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val sample = Purchase("preview", parsed.merchant, parsed.amountMinor, null, Instant.now(), dirty = false)
+        val limits = listOf(CategoryBalance("groceries", 40_000L, 0L, fixed = false))
+        fun message(category: String?): String {
+            val demo = summarizeBudget(100_000L, limits, listOf(sample.copy(category = category)))
+            return listOf(
+                "Sample budget of 1,000 SEK",
+                "TEST MARKET  ·  75 SEK",
+                "",
+                "Remaining   ${money(demo.remainingMinor)}",
+                "Groceries   ${money(demo.categories.single().remainingMinor)}",
+                "Uncategorised   ${money(demo.awaitingMinor)}",
+                "",
+                if (category == null) "Try assigning this purchase to groceries." else "Assigned once. The total stays the same.",
+                "Nothing is saved or synced.",
+            ).joinToString("\n")
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Sample purchase")
+            .setMessage(message(null))
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Assign groceries", null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.setMessage(message("groceries"))
+            it.isEnabled = false
+        }
+    }
+
     private fun showSettings(content: LinearLayout) {
-        content.label("Notification capture", 21, bold = true)
+        val granted = hasNotificationAccess()
+        val enabled = store.isCaptureEnabled()
+        val reviewEnabled = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+        content.label("Payment detection", 21, bold = true)
         content.card().apply {
-            val granted = hasNotificationAccess()
-            label(if (granted) "Android notification access granted" else "Android notification access is off", 16)
-            label("Tap to Budget reads payment text only from sources you allow.", 15, color = muted)
-            addView(button("Open Android notification access") {
-                try {
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    Toast.makeText(this@MainActivity, "Open notification access in Android settings.", Toast.LENGTH_LONG).show()
-                }
+            label(detectionStatus(), 18, bold = true, color = accent)
+            label(if (granted) "Android notification access granted" else "Android notification access is off", 15)
+            if (!granted) addView(button("Open Android notification access", primary = true) {
+                openAndroidSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             })
-            val capture = CheckBox(this@MainActivity).apply {
+            addView(CheckBox(this@MainActivity).apply {
                 text = "Capture purchases from allowed sources"
-                isChecked = store.isCaptureEnabled()
-                setOnCheckedChangeListener { _, enabled -> save { store.setCaptureEnabled(enabled) } }
-            }
-            addView(capture)
-            val reviewEnabled = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
-            label(if (reviewEnabled) "Purchase review reminders are available" else "Purchase review reminders are off", 15, color = muted)
-            if (!reviewEnabled && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                addView(button("Enable review reminders") {
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REVIEW_PERMISSION_REQUEST)
-                })
-            }
-            addView(button("Manage review reminders in Android") {
-                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                isChecked = enabled
+                setOnCheckedChangeListener { _, checked -> save { store.setCaptureEnabled(checked) } }
             })
+            label("Send a test alert to this phone. No purchase is saved or synced. Chrome is unnecessary.", 15, color = muted)
+            if (!granted || !enabled) {
+                label("To test, grant notification access and enable capture above.", 15, color = muted)
+            } else {
+                if (!reviewEnabled) {
+                    label("Allow this app to post notifications for the test and review reminders.", 15, color = muted)
+                    addView(button("Open notification settings") { appNotificationSettings() })
+                }
+                addView(button(if (CaptureCheck.running) "Checking…" else "Test notification capture", primary = true) {
+                    startCaptureCheck()
+                }.apply { isEnabled = !CaptureCheck.running })
+                CaptureCheck.result?.let { label(it, 16, bold = true) }
+            }
+            addView(button("Preview sample purchase") { previewSample() })
         }
         content.label("Allowed sources", 21, bold = true)
         val sources = store.sources().sorted()
         if (sources.isEmpty()) content.label("Add the app that posts your payment alerts.", 16, color = muted)
+        if ("com.android.chrome" in sources) {
+            content.label("Chrome is still allowed. Remove it after browser testing to avoid reading unrelated alerts.", 15, color = expense)
+        }
         for (source in sources) {
             content.card().apply {
                 label(if (source == WALLET_PACKAGE) "Google Wallet" else source, 17, bold = true)
@@ -380,6 +490,21 @@ class MainActivity : Activity() {
         }
         content.addView(button("Choose installed app") { chooseSource(sources.toSet()) })
         content.addView(button("Add source by Android package name") { addSource() })
+        content.card().apply {
+            label("Notification settings", 18, bold = true)
+            label(if (reviewEnabled) "Review reminders are available" else "Review reminders are off", 15, color = muted)
+            if (!reviewEnabled && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                addView(button("Enable review reminders") {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REVIEW_PERMISSION_REQUEST)
+                })
+            }
+            addView(button("Manage notifications in Android") { appNotificationSettings() })
+            if (granted) addView(button("Open Android notification access") {
+                openAndroidSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            })
+        }
         showRules(content)
         showSync(content)
     }
@@ -551,10 +676,7 @@ class MainActivity : Activity() {
         }, "private-sync").start()
     }
 
-    private fun hasNotificationAccess(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        return enabled.split(':').any { ComponentName.unflattenFromString(it)?.packageName == packageName }
-    }
+    private fun hasNotificationAccess() = CaptureCheck.hasAccess(this)
 
     private fun editAmount(title: String, initial: Long?, allowZero: Boolean = true, onSave: (Long) -> Boolean) {
         val fields = form()
@@ -666,6 +788,7 @@ class MainActivity : Activity() {
         const val ACTION_BUDGET_CHANGED = "app.taptobudget.BUDGET_CHANGED"
         private const val WALLET_PACKAGE = "com.google.android.apps.walletnfcrel"
         private const val REVIEW_PERMISSION_REQUEST = 1
+        private const val TEST_PERMISSION_REQUEST = 2
         private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
         private val ZERO_AMOUNT = Regex("0+(?:[.,]0{1,2})?")
         private val syncInProgress = AtomicBoolean()

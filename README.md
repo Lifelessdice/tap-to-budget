@@ -6,6 +6,8 @@ Tap to Budget captures supported payment alerts, calculates monthly allowances o
 
 **Developer preview.** The Android companion and laptop service have synthetic tests. Real Swedish Google Wallet notifications and on-device background sync still need verification.
 
+On Android, open **Tap to Budget → Settings → Preview sample purchase** to try categorisation without spending. **Test notification capture** checks a local Android alert and reports the result in Settings. Both checks leave the purchase history and sync queue untouched. See the [Android walkthrough](android/README.md#test-capture-without-a-purchase) for permissions and device checks.
+
 ## Test the API in a browser
 
 With Node.js 24.12 or newer, run `npm ci` and `npm run lab` in `laptop/`. Open the [API lab](http://127.0.0.1:4787/) in two windows. Tap **Pay 75 kr** in one and watch the other update. **Assign groceries** should leave 925 SEK overall and 325 SEK for groceries. **Retry last sync** should keep the purchase count at one. The log shows the HTTP status and elapsed time for each sync and summary request on the laptop.
