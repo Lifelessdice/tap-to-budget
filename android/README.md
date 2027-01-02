@@ -44,13 +44,17 @@ Debug and instrumentation APKs were packaged locally using Maven artifacts, AAPT
 
 ## Synthetic phone walkthrough
 
+In the 0.3.0 navigation, use the gear to open **Settings** and the plus button to start a purchase. Enter the amount in SEK and, optionally, a merchant such as `MARKET 042`. Leave the category on **Automatic** or choose an active category. Select **Remember this merchant** explicitly if you want the choice applied to future purchases, then tap **Save purchase**. Remembering requires a merchant and a suitable category.
+
+Open **Purchases** and search by merchant or category within the selected month. Clear the search to see every entry again. Tap a row to edit the category or amount, record a linked refund or delete the purchase. The search stays on the phone. The app follows Android's light or dark appearance.
+
 Use the single **Tap to Budget** launcher. **Settings → Preview sample purchase** runs the isolated example locally through the Wallet parser. It starts with 1,000 SEK overall and 400 SEK for Groceries. A 75 SEK sample purchase leaves 925 SEK overall. Assigning it to Groceries leaves 325 SEK for Groceries. The preview makes no payment and does not write to the budget.
 
 Use **Test notification capture** separately to check Android listener delivery as described above. Real purchase capture requires the user's explicit selection of a trusted source. Review the source list before enabling capture.
 
 For a private sync test, pair to the authenticated private HTTPS host in **Settings** using a synthetic budget. Automatic sync is on after pairing. Android queues a network-constrained job for pending changes, restores scheduled jobs after reboot, and checks for confirmations and suggestions about every 15 minutes when scheduling allows. A reachable private host and any required VPN are still needed. Temporary failures use exponential backoff. HTTP 401 pauses automatic sync until you enter a new token. Candidate rules require approval and never rewrite a purchase.
 
-With the phone offline, queue a synthetic purchase or edit in a test budget. Close the app, restart the phone, unlock it, and reconnect while the private host is available. After Android runs the job, open **Settings** and check that the queue is empty and the host has one copy of the latest revision. Repeat with **Sync automatically when connected** cleared, verify the revision stays queued, and use **Sync now** to send it manually. Follow the [sync contract](../docs/sync.md) and [product acceptance test](../docs/product.md#first-end-to-end-test) for interrupted retries and repeated statement import.
+With the phone offline, queue a synthetic purchase or edit in a test budget. Close the app, restart the phone, unlock it, and reconnect while the private host is available. After Android runs the job, open **Settings** and check that the queue is empty and the host has one copy of the latest revision. Repeat with **Automatic sync** switched off, verify the revision stays queued, and use **Sync now** to send it manually. Follow the [sync contract](../docs/sync.md) and [product acceptance test](../docs/product.md#first-end-to-end-test) for interrupted retries and repeated statement import.
 
 Install updates signed with the same key in place to preserve local data. Keep Android protections enabled. If an update cannot be installed over the existing app, check the signing identity and version before proceeding. Uninstalling can erase local data.
 

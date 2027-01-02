@@ -112,35 +112,50 @@ class BudgetStore internal constructor(context: Context, databaseName: String) :
         ).checkInsert()
     }
 
-    fun recordManual(merchant: String?, amountMinor: Long, at: Instant): String {
+    fun recordManual(merchant: String?, amountMinor: Long, at: Instant): String =
+        recordManual(merchant, amountMinor, at, null, false)
+
+    fun recordManual(merchant: String?, amountMinor: Long, at: Instant, selectedCategory: String?, remember: Boolean): String {
         require(amountMinor in 1..MAX_MINOR)
         require(merchant == null || (merchant.length <= 120 && merchant.none(Char::isISOControl)))
         val id = UUID.randomUUID().toString()
-        record(id, merchant?.trim()?.ifBlank { null }, amountMinor, at, "manual")
+        check(record(id, merchant?.trim()?.ifBlank { null }, amountMinor, at, "manual", selectedCategory, remember))
         return id
     }
 
     internal fun recordNotification(id: String, payment: ParsedPurchase, at: Instant, source: String): Boolean =
         record(id, payment.merchant, payment.amountMinor, at, source)
 
-    private fun record(id: String, merchant: String?, amount: Long?, at: Instant, source: String): Boolean =
+    private fun record(
+        id: String, merchant: String?, amount: Long?, at: Instant, source: String,
+        selectedCategory: String? = null, remember: Boolean = false,
+    ): Boolean =
         transaction { db ->
             val month = currentMonth(at).toString()
             db.copyPriorLimits(month)
             val key = merchantKey(merchant)
-            val category = key?.let {
+            if (selectedCategory != null) {
+                require(db.hasCategory(month, selectedCategory)) { "Set up this category for the month first." }
+            }
+            require(!remember || (key != null && selectedCategory != null && selectedCategory != "fixed")) {
+                "A saved rule needs a specific merchant and a discretionary category."
+            }
+            val automaticCategory = key?.let {
                 db.rawQuery("""
                     SELECT r.category FROM rules r JOIN categories c ON r.category = c.name
                     WHERE r.merchant_key = ? AND c.month = ?
                 """.trimIndent(), arrayOf(key, month)).use { if (it.moveToFirst()) it.getString(0) else null }
             }
-            db.insertWithOnConflict(
+            val inserted = db.insertWithOnConflict(
                 "purchases", null, values(
                     "id" to id, "month" to month, "merchant" to merchant, "amount" to amount,
-                    "occurred_at" to at.toEpochMilli(), "source" to source, "category" to category,
-                    "was_unknown" to (category == null),
+                    "occurred_at" to at.toEpochMilli(), "source" to source,
+                    "category" to (selectedCategory ?: automaticCategory),
+                    "was_unknown" to (automaticCategory == null),
                 ), SQLiteDatabase.CONFLICT_IGNORE,
             ) != -1L
+            if (inserted && remember) db.saveRule(checkNotNull(key), checkNotNull(selectedCategory))
+            inserted
         }
 
     fun setAmount(id: String, amountMinor: Long) = transaction { db ->
@@ -170,11 +185,15 @@ class BudgetStore internal constructor(context: Context, databaseName: String) :
             )
         }
         if (key != null) {
-            db.insertWithOnConflict(
-                "rules", null, values("merchant_key" to key, "category" to category), SQLiteDatabase.CONFLICT_REPLACE,
-            ).checkInsert()
-            db.delete("suggestions", "merchant_key = ?", arrayOf(key))
+            db.saveRule(key, checkNotNull(category))
         }
+    }
+
+    private fun SQLiteDatabase.saveRule(key: String, category: String) {
+        insertWithOnConflict(
+            "rules", null, values("merchant_key" to key, "category" to category), SQLiteDatabase.CONFLICT_REPLACE,
+        ).checkInsert()
+        delete("suggestions", "merchant_key = ?", arrayOf(key))
     }
 
     fun deletePurchase(id: String) = transaction { db ->

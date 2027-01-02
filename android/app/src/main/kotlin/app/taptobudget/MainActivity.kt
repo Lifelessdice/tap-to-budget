@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -49,34 +50,53 @@ class MainActivity : Activity() {
         "groceries" to "Groceries",
         "fun" to "Fun",
         "household" to "Household",
-        "miscellaneous" to "Miscellaneous",
+        "miscellaneous" to "Other",
         "buffer" to "Buffer",
         "fixed" to "Fixed bills",
     )
     private var selectedMonth = currentMonth()
     private var screen = Screen.BUDGET
+    private var settingsReturn = Screen.BUDGET
     private var currentScroll: ScrollView? = null
     private var renderedScreen: Screen? = null
     private var renderedMonth: YearMonth? = null
     private val budgetChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = render()
     }
-    private val ink = Color.rgb(19, 42, 38)
-    private val muted = Color.rgb(65, 83, 78)
-    private val expense = Color.rgb(135, 43, 38)
-    private val accent = Color.rgb(0, 91, 76)
-    private val canvasColor = Color.rgb(244, 248, 243)
+    private var purchaseQuery = ""
+    private val night by lazy {
+        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+    private fun tone(day: Long, dark: Long) = (if (night) dark else day).toInt()
+    private val canvasColor get() = tone(0xFFF5F7F3, 0xFF101311)
+    private val surface get() = tone(0xFFFFFFFF, 0xFF191E1B)
+    private val raised get() = tone(0xFFF0F4F0, 0xFF252E28)
+    private val border get() = tone(0xFFE2E8E3, 0xFF35423A)
+    private val ink get() = tone(0xFF0C2C22, 0xFFF2F5F0)
+    private val muted get() = tone(0xFF41534E, 0xFFB7C5BB)
+    private val expense get() = tone(0xFF872B26, 0xFFFFB4A2)
+    private val accent get() = tone(0xFF125D31, 0xFFC6F36B)
+    private val forest get() = tone(0xFF09462F, 0xFF163F30)
+    private val lime get() = tone(0xFFB3F640, 0xFFC6F36B)
+    private val onLime = 0xFF0C2C22.toInt()
+    private val primaryFill get() = if (night) lime else forest
+    private val onPrimary get() = if (night) onLime else Color.WHITE
 
     private enum class Screen { BUDGET, PURCHASES, SETTINGS }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (night) setTheme(android.R.style.Theme_Material_NoActionBar)
         super.onCreate(savedInstanceState)
         store = BudgetStore(this)
         AutoSync(this).schedule()
         savedInstanceState?.getString("month")?.let { selectedMonth = YearMonth.parse(it) }
         savedInstanceState?.getString("screen")?.let { screen = Screen.valueOf(it) }
-        window.statusBarColor = accent
-        window.navigationBarColor = ink
+        window.statusBarColor = canvasColor
+        window.navigationBarColor = surface
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (night) 0 else
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        savedInstanceState?.getString("settingsReturn")?.let { settingsReturn = Screen.valueOf(it) }
         handleIntent(intent)
     }
 
@@ -129,6 +149,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("month", selectedMonth.toString())
+        outState.putString("settingsReturn", settingsReturn.name)
         outState.putString("screen", screen.name)
         super.onSaveInstanceState(outState)
     }
@@ -138,36 +159,82 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun navigate(target: Screen) {
+        if (target == Screen.SETTINGS && screen != target) settingsReturn = screen
+        if (target == Screen.BUDGET) purchaseQuery = ""
+        screen = target
+        render()
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        when (screen) {
+            Screen.SETTINGS -> navigate(settingsReturn)
+            Screen.PURCHASES -> navigate(Screen.BUDGET)
+            Screen.BUDGET -> super.onBackPressed()
+        }
+    }
+
+    private fun topBar() = row().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(15), dp(4), dp(10), 0)
+        minimumHeight = dp(56)
+        if (screen == Screen.SETTINGS) {
+            addView(iconButton("back", "Back") { navigate(settingsReturn) })
+            addView(text("Settings", 23, true), weighted())
+            @Suppress("DEPRECATION")
+            val version = packageManager.getPackageInfo(packageName, 0).versionName
+            if (!version.isNullOrBlank()) {
+                addView(text("v$version", 13, color = muted).apply { setPadding(0, 0, dp(9), 0) })
+            }
+        } else {
+            addView(glyph("wallet", 37))
+            addView(text("Tap to Budget", 21, true).apply { setPadding(dp(9), 0, 0, 0) }, weighted())
+            addView(iconButton("settings", "Settings") { navigate(Screen.SETTINGS) })
+        }
+    }
+
+    private fun bottomDock() = row().apply {
+        gravity = Gravity.CENTER
+        background = rounded(surface, 22).apply {
+            cornerRadii = floatArrayOf(22f,22f,22f,22f,0f,0f,0f,0f).map { it * resources.displayMetrics.density }.toFloatArray()
+        }
+        elevation = dp(4).toFloat()
+        setPadding(dp(6), dp(7), dp(6), dp(7))
+        fun destination(title: String, icon: String, target: Screen): Button {
+            val chosen = screen == target
+            val tint = if (chosen) accent else muted
+            return button(title) { navigate(target) }.apply {
+                textSize = 14f
+                setTypeface(typeface, if (chosen) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(tint)
+                isSelected = chosen
+                setPadding(0, dp(2), 0, dp(2))
+                minHeight = dp(52)
+                background = touch(Color.TRANSPARENT, 18)
+                setCompoundDrawablesWithIntrinsicBounds(null, budgetIcon(icon, tint, dp(26)), null, null)
+                compoundDrawablePadding = dp(3)
+            }
+        }
+        addView(destination("Budget", "budget", Screen.BUDGET), weighted())
+        addView(iconButton("plus", "Add purchase", 32, onLime) { addPurchase() }.apply {
+            background = touch(lime, 30)
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(destination("Purchases", "purchases", Screen.PURCHASES), weighted())
+    }
+
     private fun render() {
         if (isFinishing || isDestroyed) return
         val previousY = if (renderedScreen == screen && renderedMonth == selectedMonth) {
             currentScroll?.scrollY ?: 0
         } else 0
-        val root = column().apply {
-            setBackgroundColor(canvasColor)
-            setPadding(dp(16), dp(12), dp(16), 0)
-        }
-        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        heading.addView(text("Tap to Budget", 25, bold = true), weighted())
-        if (screen == Screen.SETTINGS) {
-            @Suppress("DEPRECATION")
-            val version = packageManager.getPackageInfo(packageName, 0).versionName
-            heading.label("v$version", 13, color = muted)
-        }
-        root.addView(heading)
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val content = column().apply { setPadding(0, dp(8), 0, dp(16)) }
+        val root = column().apply { setBackgroundColor(canvasColor) }
+        root.addView(topBar())
+        val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        val content = column().apply { setPadding(dp(15), dp(3), dp(15), dp(24)) }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val navigation = row()
-        val tabs = listOf(Screen.BUDGET to "Budget", Screen.PURCHASES to "Purchases", Screen.SETTINGS to "Settings")
-        for ((tab, title) in tabs) {
-            navigation.addView(button(title, primary = screen == tab) {
-                screen = tab
-                render()
-            }, weighted())
-        }
-        root.addView(navigation)
+        if (screen != Screen.SETTINGS) root.addView(bottomDock())
         try {
             when (screen) {
                 Screen.BUDGET -> showBudget(content, store.snapshot(selectedMonth))
@@ -185,7 +252,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(dp(16) + bars.left, dp(12) + bars.top, dp(16) + bars.right, bars.bottom)
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                 insets
             }
         }
@@ -197,66 +264,101 @@ class MainActivity : Activity() {
     }
 
     private fun showMonth(content: LinearLayout) {
-        val picker = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        picker.addView(button("‹") {
-            selectedMonth = selectedMonth.minusMonths(1)
-            render()
-        }.apply {
-            contentDescription = "Previous month"
+        content.addView(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(21), 0, dp(21), dp(4))
+            addView(iconButton("prev", "Previous month") { selectedMonth = selectedMonth.minusMonths(1); render() })
+            addView(text(selectedMonth.format(monthFormat), 22, true).apply {
+                gravity = Gravity.CENTER
+                contentDescription = "${selectedMonth.format(monthFormat)}. Return to this month"
+                setOnClickListener { selectedMonth = currentMonth(); render() }
+            }, weighted())
+            addView(iconButton("next", "Next month") { selectedMonth = selectedMonth.plusMonths(1); render() })
         })
-        val monthLabel = text(selectedMonth.format(monthFormat), 19, bold = true).apply { gravity = Gravity.CENTER }
-        picker.addView(monthLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        picker.addView(button("›") {
-            selectedMonth = selectedMonth.plusMonths(1)
-            render()
-        }.apply {
-            contentDescription = "Next month"
-        })
-        content.addView(picker)
     }
 
     private fun showBudget(content: LinearLayout, snapshot: BudgetSnapshot) {
         showMonth(content)
-        content.card().apply {
-            label(if (snapshot.remainingMinor < 0) "Over budget" else "Monthly spending allowance remaining", 15, color = muted)
-            label(money(snapshot.remainingMinor), 35, bold = true, color = balanceColor(snapshot.remainingMinor))
-            label("Allowance after fixed bills ${money(snapshot.allowanceMinor)}", 16)
-            val pace = spendingPace(selectedMonth, snapshot.remainingMinor)
+        val allowance = snapshot.allowanceMinor
+        val remaining = snapshot.remainingMinor
+        val pace = spendingPace(selectedMonth, remaining)
+        val light = 0xFFE2F3E9.toInt()
+        content.addView(column().apply {
+            background = rounded(forest, 21)
+            setPadding(dp(20), dp(4), dp(16), dp(16))
+            addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(if (remaining < 0) "Over budget" else "Left to spend", 18, color = Color.WHITE), weighted())
+                addView(iconButton("edit", "Edit monthly allowance", 21, Color.WHITE) {
+                    editAmount("Monthly allowance", allowance) { save { store.saveBudget(selectedMonth, it) } }
+                })
+            })
+            addView(text(kr(remaining), 39, true, if (remaining < 0) 0xFFFFC7AB.toInt() else Color.WHITE).apply {
+                letterSpacing = -0.035f
+                setAutoSizeTextTypeUniformWithConfiguration(19, 39, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                maxLines = 1
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+            addView(meter(remaining, allowance, hero = true))
+            addView(text("of " + kr(allowance), 15, color = light).apply { setPadding(0, dp(7), 0, dp(10)) })
             if (pace.days > 0) {
-                label("${money(pace.dailyMinor)} per day", 16)
-                label("${money(pace.nextWeekMinor)} for the next ${minOf(7, pace.days)} days", 16)
-            }
-            label("Awaiting a category ${money(snapshot.awaitingMinor)}", 16)
-            val pending = snapshot.purchases.count { it.category == null || it.amountMinor == null }
-            if (pending > 0) {
-                addView(button("Review $pending ${if (pending == 1) "purchase" else "purchases"}", primary = true) {
-                    screen = Screen.PURCHASES
-                    render()
+                addView(line().apply { setBackgroundColor(0x6686B49C) })
+                addView(row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(11), 0, 0)
+                    fun metric(label: String, amount: Long) = column().apply {
+                        addView(text(label, 14, color = light))
+                        addView(text(kr(amount), 20, true, Color.WHITE).apply {
+                            setPadding(0, dp(2), 0, 0)
+                            setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                            maxLines = 1
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
+                    }
+                    addView(metric("Per day", pace.dailyMinor), weighted())
+                    addView(line().apply { setBackgroundColor(0x6686B49C) }, LinearLayout.LayoutParams(dp(1), dp(36)))
+                    val label = if (pace.days == 1) "Today" else "Next ${minOf(7, pace.days)} days"
+                    addView(metric(label, pace.nextWeekMinor), weighted().apply { marginStart = dp(18) })
                 })
             }
-            addView(button("Edit monthly allowance") {
-                editAmount("Monthly allowance", snapshot.allowanceMinor) { save { store.saveBudget(selectedMonth, it) } }
+        })
+        val pending = snapshot.purchases.count { it.category == null || it.amountMinor == null }
+        if (pending > 0) {
+            val count = if (pending == 1) "1 purchase" else "$pending purchases"
+            val summary = if (snapshot.awaitingMinor > 0) "$count to review · ${kr(snapshot.awaitingMinor)}" else "$count to review"
+            content.addView(actionRow(summary, "purchases") { navigate(Screen.PURCHASES) }.apply {
+                background = touch(tone(0xFFFFEACA, 0xFF50391D), 16)
+                layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(12); bottomMargin = 0 }
             })
         }
-        content.addView(button("Payment detection · " + detectionStatus()) {
-            screen = Screen.SETTINGS
-            render()
-        })
-        content.label("Categories", 21, bold = true)
+        content.section("Categories")
         val balances = snapshot.categories.associateBy { it.name }
-        for ((id, title) in categories) {
-            val category = balances[id]
-            val limit = category?.limitMinor ?: 0
-            content.card().apply {
-                label(title, 19, bold = true)
-                if (category != null) {
-                    label("${money(category.remainingMinor)} remaining", 17, color = balanceColor(category.remainingMinor))
-                    label("${money(category.spentMinor)} spent of ${money(limit)}", 15, color = muted)
-                } else {
-                    label("${money(0)} allocated", 15, color = muted)
-                }
-                addView(button("Edit $title limit") {
-                    editAmount("$title limit", limit) { save { store.saveCategory(selectedMonth, id, it, id == "fixed") } }
+        content.card().apply {
+            categories.entries.forEachIndexed { index, (id, title) ->
+                if (index > 0) addView(line())
+                val category = balances[id]
+                val limit = category?.limitMinor ?: 0L
+                val left = category?.remainingMinor ?: 0L
+                addView(row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(69)
+                    setPadding(0, dp(7), 0, dp(7))
+                    background = touch(Color.TRANSPARENT, 8)
+                    addView(badge(id), LinearLayout.LayoutParams(dp(42), dp(42)))
+                    addView(column().apply {
+                        addView(row().apply {
+                            gravity = Gravity.CENTER_VERTICAL
+                            addView(text(title, 17, true), weighted())
+                            addView(text(kr(left), 16, true, balanceColor(left)).apply {
+                                gravity = Gravity.END
+                                maxWidth = dp(137)
+                            })
+                        })
+                        addView(text("of " + kr(limit), 14, color = muted))
+                        addView(meter(left, limit))
+                    }, weighted().apply { marginStart = dp(12) })
+                    contentDescription = "$title, ${kr(left)} left of ${kr(limit)}. Edit limit"
+                    setOnClickListener {
+                        editAmount("$title limit", limit) { save { store.saveCategory(selectedMonth, id, it, id == "fixed") } }
+                    }
                 })
             }
         }
@@ -264,58 +366,149 @@ class MainActivity : Activity() {
 
     private fun showPurchases(content: LinearLayout, snapshot: BudgetSnapshot) {
         showMonth(content)
-        content.addView(button("Add purchase", primary = true) { addPurchase() })
-        val (pending, reviewed) = snapshot.purchases.partition { it.amountMinor == null || it.category == null }
-        content.label("Needs review", 21, bold = true)
-        if (pending.isEmpty()) content.label("No purchases need review this month.", 16, color = muted)
+        if (selectedMonth != renderedMonth) purchaseQuery = ""
+        val results = column()
         val activeCategories = snapshot.categories.map { it.name }.toSet()
-        pending.forEach { purchaseCard(content, it, activeCategories) }
+        fun filterPurchases() {
+            results.removeAllViews()
+            val term = purchaseQuery.trim()
+            val purchases = if (term.isEmpty()) snapshot.purchases else snapshot.purchases.filter {
+                (it.merchant ?: "Unknown merchant").contains(term, ignoreCase = true) ||
+                    (categories[it.category] ?: "Uncategorised").contains(term, ignoreCase = true)
+            }
+            if (term.isNotEmpty() && purchases.isEmpty()) {
+                results.label("No matching purchases.", 16, color = muted)
+            } else {
+                purchaseGroups(results, purchases, activeCategories)
+            }
+        }
+        if (snapshot.purchases.isNotEmpty()) {
+            content.field("Search merchant or category").apply {
+                textSize = 16f
+                setTextColor(ink)
+                setHintTextColor(muted)
+                minHeight = dp(48)
+                background = rounded(surface, 14)
+                setPadding(dp(14), dp(9), dp(14), dp(9))
+                setCompoundDrawablesWithIntrinsicBounds(budgetIcon("search", muted, dp(21)), null, null, null)
+                compoundDrawablePadding = dp(10)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH or
+                    android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                setText(purchaseQuery)
+                setSelection(length())
+                onChange {
+                    purchaseQuery = it
+                    filterPurchases()
+                }
+            }
+        } else purchaseQuery = ""
+        content.addView(results)
+        filterPurchases()
+    }
+
+    private fun purchaseGroups(content: LinearLayout, purchases: List<Purchase>, activeCategories: Set<String>) {
+        val (pending, reviewed) = purchases.partition { it.amountMinor == null || it.category == null }
+        content.section("Needs review")
+        if (pending.isEmpty()) {
+            content.label("No purchases need review this month.", 16, color = muted)
+        } else {
+            content.card().apply {
+                pending.forEachIndexed { index, purchase ->
+                    if (index != 0) addView(line())
+                    purchaseCard(this, purchase, activeCategories)
+                }
+            }
+        }
         if (reviewed.isNotEmpty()) {
-            content.label("Categorised", 21, bold = true)
-            reviewed.forEach { purchaseCard(content, it, activeCategories) }
+            content.section("Categorised")
+            content.card().apply {
+                reviewed.forEachIndexed { index, purchase ->
+                    if (index != 0) addView(line())
+                    purchaseCard(this, purchase, activeCategories)
+                }
+            }
         }
     }
 
     private fun purchaseCard(content: LinearLayout, purchase: Purchase, activeCategories: Set<String>) {
-        content.card().apply {
-            label(purchase.merchant ?: "Unknown merchant", 19, bold = true)
-            val amount = purchase.amountMinor
-            val amountLabel = when {
-                amount == null -> "Amount needs review"
-                amount < 0 -> "Refund ${money(-amount)}"
-                else -> money(amount)
-            }
-            label(amountLabel, 17)
-            val category = purchase.category?.let { categories[it] ?: it } ?: "Uncategorised"
-            label("${dateFormat.format(purchase.occurredAt)}  ·  $category", 15, color = muted)
-            if (purchase.dirty && amount != null) label("Waiting to sync", 15, color = muted)
-            if (purchase.confirmed) label("Matched to a statement", 15, color = muted)
-            if (amount == null || amount > 0) {
-                if (activeCategories.isEmpty()) {
-                    addView(button("Set up monthly categories") {
-                        screen = Screen.BUDGET
-                        render()
-                    })
-                } else {
-                    addView(button("Edit category") { editCategory(purchase, activeCategories) })
+        val merchant = purchase.merchant ?: "Unknown merchant"
+        val amount = purchase.amountMinor
+        val category = purchase.category?.let { categories[it] ?: it } ?: "Uncategorised"
+        val date = java.time.format.DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH)
+            .format(purchase.occurredAt.atZone(stockholm))
+        val subtitle = if (purchase.category == null) date else "$date · $category"
+        val amountSummary = amount?.let(::kr) ?: "Amount needed"
+        val rowBackground = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, rowBackground, true)
+        content.addView(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(64)
+            setPadding(0, dp(8), 0, dp(8))
+            if (rowBackground.resourceId != 0) setBackgroundResource(rowBackground.resourceId)
+            addView(badge(purchase.category ?: "merchant"), LinearLayout.LayoutParams(dp(42), dp(42)))
+            addView(column().apply {
+                addView(text(merchant, 16, bold = true))
+                addView(text(subtitle, 13, color = muted))
+            }, weighted().apply { marginStart = dp(12) })
+            addView(text(amountSummary, 15, bold = amount != null, color = if (amount == null) muted else ink).apply {
+                gravity = Gravity.END
+                maxWidth = dp(124)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(8)
+            })
+            addView(glyph("next", 18), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(5) })
+            contentDescription = "$merchant, $date, $category, $amountSummary"
+            isFocusable = true
+            setOnClickListener {
+                val details = form()
+                val dialog = purchaseDialog(merchant, details)
+                val amountLabel = when {
+                    amount == null -> "Amount needs review"
+                    amount < 0 -> "Refund ${kr(-amount)}"
+                    else -> kr(amount)
                 }
-                addView(button(if (amount == null) "Enter amount" else "Edit amount") {
-                    editAmount("Purchase amount", amount, allowZero = false) { updated ->
-                        save(syncPurchase = true) { store.setAmount(purchase.id, updated) }
+                details.label(amountLabel, 26, bold = true, color = accent)
+                details.label("${dateFormat.format(purchase.occurredAt)}  ·  $category", 15, color = muted)
+                if (purchase.dirty && amount != null) details.label("Waiting to sync", 15, color = muted)
+                if (purchase.confirmed) details.label("Matched to a statement", 15, color = muted)
+
+                fun detailAction(title: String, icon: String, action: () -> Unit) {
+                    details.addView(actionRow(title, icon) {
+                        dialog.dismiss()
+                        action()
+                    }.apply { if (icon == "delete") setTextColor(expense) })
+                }
+
+                if (amount == null || amount > 0) {
+                    if (activeCategories.isEmpty()) {
+                        detailAction("Set up monthly categories", "budget") {
+                            screen = Screen.BUDGET
+                            render()
+                        }
+                    } else {
+                        detailAction("Edit category", purchase.category ?: "budget") { editCategory(purchase, activeCategories) }
                     }
-                })
-            } else if (purchase.category == null) {
-                label("Choose a category on the original purchase.", 15, color = muted)
-            }
-            if (amount != null && amount > 0) {
-                addView(button("Record refund") {
-                    editAmount("Refund amount", null, allowZero = false) { refund ->
-                        save(syncPurchase = true) { store.recordRefund(purchase.id, refund, Instant.now()) }
+                    detailAction(if (amount == null) "Enter amount" else "Edit amount", "edit") {
+                        editAmount("Purchase amount", amount, allowZero = false) { updated ->
+                            save(syncPurchase = true) { store.setAmount(purchase.id, updated) }
+                        }
                     }
-                })
+                } else if (purchase.category == null) {
+                    details.label("Choose a category on the original purchase.", 15, color = muted)
+                }
+                if (amount != null && amount > 0) {
+                    detailAction("Record refund", "back") {
+                        editAmount("Refund amount", null, allowZero = false) { refund ->
+                            save(syncPurchase = true) { store.recordRefund(purchase.id, refund, Instant.now()) }
+                        }
+                    }
+                }
+                detailAction("Delete purchase", "delete") { confirmDeletion(purchase) }
+                details.addView(button("Close") { dialog.dismiss() })
+                dialog.show()
             }
-            addView(button("Delete purchase") { confirmDeletion(purchase) })
-        }
+        })
     }
 
     private fun confirmDeletion(purchase: Purchase) {
@@ -357,17 +550,83 @@ class MainActivity : Activity() {
         builder.show()
     }
 
-    private fun addPurchase() {
-        val fields = form()
-        val merchant = fields.field("Merchant (optional)")
-        val amount = fields.field("Amount in SEK", monetary = true)
-        showForm("Add purchase for today", fields) {
-            val minor = readAmount(amount, allowZero = false) ?: return@showForm false
-            save(syncPurchase = true) {
-                store.recordManual(merchant.text.toString().trim().ifEmpty { null }, minor, Instant.now())
-                selectedMonth = currentMonth()
+    private fun purchaseDialog(title: String, fields: LinearLayout): AlertDialog {
+        fields.setPadding(dp(20), dp(18), dp(20), dp(12))
+        fields.label(title, 22, bold = true)
+        val scroll = ScrollView(this).apply { addView(fields) }
+        return AlertDialog.Builder(this).setView(scroll).create().apply {
+            window?.setBackgroundDrawable(rounded(surface, 24))
+            setOnShowListener {
+                window?.setLayout(minOf(dp(440), resources.displayMetrics.widthPixels - dp(32)), ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         }
+    }
+
+    private fun addPurchase() {
+        val fields = form()
+        val dialog = purchaseDialog("Add purchase", fields)
+        fields.label("Today · SEK", 14, color = muted)
+        val amount = fields.field("Amount in SEK", monetary = true).apply {
+            textSize = 26f
+            setTextColor(ink)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val merchant = fields.field("Merchant (optional)")
+        val active = store.snapshot(currentMonth()).categories.map { it.name }.toSet()
+        val options = listOf<String?>(null) + categories.keys.filter { it in active }
+        val labels = options.map { categories[it] ?: "Automatic" }.toTypedArray()
+        var category: String? = null
+        val remember = CheckBox(this).apply {
+            text = "Remember this merchant"
+            setTextColor(ink)
+            minHeight = dp(48)
+        }
+        fun refreshRule() {
+            val allowed = category != null && category != "fixed" && merchantKey(merchant.text.toString()) != null
+            remember.visibility = if (allowed) android.view.View.VISIBLE else android.view.View.GONE
+            remember.isChecked = false
+        }
+        refreshRule()
+        merchant.onChange { refreshRule() }
+        if (active.isNotEmpty()) {
+            fields.label("Category", 14, color = muted)
+            lateinit var picker: Button
+            picker = actionRow("Automatic", "budget") {
+                AlertDialog.Builder(this).setTitle("Purchase category")
+                    .setSingleChoiceItems(labels, options.indexOf(category)) { chooser, index ->
+                        category = options[index]
+                        picker.text = labels[index]
+                        picker.setCompoundDrawablesWithIntrinsicBounds(
+                            budgetIcon(category ?: "budget", ink, dp(22)), null, budgetIcon("next", ink, dp(18)), null,
+                        )
+                        refreshRule()
+                        chooser.dismiss()
+                    }.setNegativeButton("Cancel", null).show()
+            }
+            fields.addView(picker)
+            fields.addView(remember)
+        } else {
+            fields.label("Set category limits in Budget to categorise purchases.", 14, color = muted)
+        }
+        fields.addView(button("Save purchase", primary = true) {
+            val minor = readAmount(amount, allowZero = false) ?: return@button
+            val name = merchant.text.toString().trim().ifEmpty { null }
+            if (name != null && name.length > 120) {
+                merchant.error = "Use up to 120 characters"
+                return@button
+            }
+            val now = Instant.now()
+            val saved = save(syncPurchase = true) {
+                store.recordManual(name, minor, now, category, remember.isChecked)
+                selectedMonth = currentMonth(now)
+                purchaseQuery = ""
+            }
+            if (saved) dialog.dismiss()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(12)
+        })
+        fields.addView(button("Cancel") { dialog.dismiss() })
+        dialog.show()
     }
 
     private fun detectionStatus() = when {
@@ -444,69 +703,117 @@ class MainActivity : Activity() {
     private fun showSettings(content: LinearLayout) {
         val granted = hasNotificationAccess()
         val enabled = store.isCaptureEnabled()
+        val status = detectionStatus()
         val reviewEnabled = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
-        content.label("Payment detection", 21, bold = true)
+        val testAvailable = granted && enabled
+        val openAccess = { openAndroidSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+
+        content.section("Payment detection")
         content.card().apply {
-            label(detectionStatus(), 18, bold = true, color = accent)
-            label(if (granted) "Android notification access granted" else "Android notification access is off", 15)
-            if (!granted) addView(button("Open Android notification access", primary = true) {
-                openAndroidSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(glyph("signal", 24, if (status == "Listening") accent else muted))
+                addView(android.widget.Switch(this@MainActivity).apply {
+                    text = when {
+                        !enabled -> "Capture purchases from allowed sources"
+                        status == "Listening" -> "Listening for purchases"
+                        else -> status
+                    }
+                    contentDescription = "Capture purchases from allowed sources"
+                    textSize = 16f
+                    setTextColor(ink)
+                    minHeight = dp(52)
+                    switchPadding = dp(8)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    trackTintList = android.content.res.ColorStateList.valueOf(if (enabled) accent else muted)
+                    isChecked = enabled
+                    setOnClickListener {
+                        val checked = isChecked
+                        if (!save { store.setCaptureEnabled(checked) }) isChecked = enabled
+                    }
+                }, weighted().apply { marginStart = dp(12) })
             })
-            addView(CheckBox(this@MainActivity).apply {
-                text = "Capture purchases from allowed sources"
-                isChecked = enabled
-                setOnCheckedChangeListener { _, checked -> save { store.setCaptureEnabled(checked) } }
+            label(if (granted) "Android notification access granted" else "Android notification access is off", 14, color = muted)
+            if (!granted) {
+                addView(actionRow("Open Android notification access", "settings", action = openAccess))
+            }
+            addView(line())
+            addView(actionRow(if (CaptureCheck.running) "Checking…" else "Test notification capture", "bell", primary = true) {
+                startCaptureCheck()
+            }.apply {
+                isEnabled = testAvailable && !CaptureCheck.running
+                alpha = if (isEnabled || CaptureCheck.running) 1f else 0.5f
             })
-            label("Send a test alert to this phone. No purchase is saved or synced. Chrome is unnecessary.", 15, color = muted)
-            if (!granted || !enabled) {
-                label("To test, grant notification access and enable capture above.", 15, color = muted)
+            addView(actionRow("Preview sample purchase", "eye") { previewSample() })
+            label("Both checks leave your budget untouched.", 14, color = muted)
+            if (!testAvailable) {
+                label("To test, grant notification access and enable capture above.", 14, color = muted)
             } else {
                 if (!reviewEnabled) {
-                    label("Allow this app to post notifications for the test and review reminders.", 15, color = muted)
-                    addView(button("Open notification settings") { appNotificationSettings() })
+                    label("Allow this app to post notifications for the test and review reminders.", 14, color = muted)
+                    addView(actionRow("Open notification settings", "settings") { appNotificationSettings() })
                 }
-                addView(button(if (CaptureCheck.running) "Checking…" else "Test notification capture", primary = true) {
-                    startCaptureCheck()
-                }.apply { isEnabled = !CaptureCheck.running })
                 CaptureCheck.result?.let { label(it, 16, bold = true) }
             }
-            addView(button("Preview sample purchase") { previewSample() })
         }
-        content.label("Allowed sources", 21, bold = true)
+
+        content.section("Allowed sources")
         val sources = store.sources().sorted()
-        if (sources.isEmpty()) content.label("Add the app that posts your payment alerts.", 16, color = muted)
-        if ("com.android.chrome" in sources) {
-            content.label("Chrome is still allowed. Remove it after browser testing to avoid reading unrelated alerts.", 15, color = expense)
-        }
-        for (source in sources) {
-            content.card().apply {
-                label(if (source == WALLET_PACKAGE) "Google Wallet" else source, 17, bold = true)
-                if (source == WALLET_PACKAGE) label(source, 15, color = muted)
-                addView(button("Remove source") { save { store.setSource(source, false) } })
-            }
-        }
-        if (WALLET_PACKAGE !in sources) {
-            content.addView(button("Allow Google Wallet") { save { store.setSource(WALLET_PACKAGE, true) } })
-        }
-        content.addView(button("Choose installed app") { chooseSource(sources.toSet()) })
-        content.addView(button("Add source by Android package name") { addSource() })
         content.card().apply {
-            label("Notification settings", 18, bold = true)
+            if (sources.isEmpty()) label("Add the app that posts your payment alerts.", 15, color = muted)
+            if ("com.android.chrome" in sources) {
+                label("Chrome is still allowed. Remove it after browser testing to avoid reading unrelated alerts.", 15, color = expense)
+            }
+            for (source in sources) {
+                val name = if (source == WALLET_PACKAGE) "Google Wallet" else source
+                val icon = try {
+                    packageManager.getApplicationIcon(source)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
+                addView(row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    val sourceIcon = if (icon == null) glyph("wallet", 24) else android.widget.ImageView(this@MainActivity).apply {
+                        setImageDrawable(icon)
+                    }
+                    addView(sourceIcon, LinearLayout.LayoutParams(dp(28), dp(28)))
+                    addView(text(name, 16, bold = true), weighted().apply { marginStart = dp(12) })
+                    addView(button("Remove") { save { store.setSource(source, false) } }.apply {
+                        contentDescription = "Remove source $name"
+                        setTextColor(accent)
+                    })
+                })
+                addView(line())
+            }
+            if (WALLET_PACKAGE !in sources) {
+                addView(actionRow("Allow Google Wallet", "wallet") { save { store.setSource(WALLET_PACKAGE, true) } })
+            }
+            addView(actionRow("Choose installed app", "plus") { chooseSource(sources.toSet()) })
+        }
+
+        showSync(content)
+
+        content.section("Notification settings")
+        content.card().apply {
             label(if (reviewEnabled) "Review reminders are available" else "Review reminders are off", 15, color = muted)
             if (!reviewEnabled && Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
-                addView(button("Enable review reminders") {
+                addView(actionRow("Enable review reminders", "bell") {
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REVIEW_PERMISSION_REQUEST)
                 })
             }
-            addView(button("Manage notifications in Android") { appNotificationSettings() })
-            if (granted) addView(button("Open Android notification access") {
-                openAndroidSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            })
+            addView(actionRow("Manage notifications in Android", "settings") { appNotificationSettings() })
+            if (granted) addView(actionRow("Open Android notification access", "settings", action = openAccess))
         }
+
+        content.section("Advanced sources")
+        content.card().apply {
+            if (WALLET_PACKAGE in sources) label("Google Wallet · $WALLET_PACKAGE", 14, color = muted)
+            addView(actionRow("Add source by Android package name", "plus") { addSource() })
+        }
+
         showRules(content)
-        showSync(content)
     }
 
     private fun chooseSource(allowed: Set<String>) {
@@ -576,32 +883,58 @@ class MainActivity : Activity() {
     }
 
     private fun showSync(content: LinearLayout) {
-        content.label("Private sync", 21, bold = true)
+        val origin = store.syncOrigin()
+        val syncing = syncInProgress.get()
+        content.section("Private sync")
         content.card().apply {
-            val origin = store.syncOrigin()
-            label(if (origin == null) "Pair with your private laptop server." else "Paired with $origin", 16)
-            val syncing = syncInProgress.get()
-            if (origin != null) label(if (syncing) "Syncing…" else store.syncStatus(), 15, color = muted)
-            addView(button(if (origin == null) "Pair laptop" else "Update pairing") { pair() }.apply { isEnabled = !syncing })
+            addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+                addView(glyph("cloud", 24))
+                addView(text(if (origin == null) "Pair with your private laptop server." else "Paired", 16),
+                    weighted().apply { marginStart = dp(12) })
+                if (origin != null) addView(glyph("check", 22, accent))
+            })
             if (origin != null) {
+                addView(line())
                 val autoSync = AutoSync(this@MainActivity)
-                addView(CheckBox(this@MainActivity).apply {
-                    text = "Sync automatically when connected"
-                    isChecked = autoSync.enabled()
-                    setOnCheckedChangeListener { _, enabled -> autoSync.setEnabled(enabled) }
+                val enabled = autoSync.enabled()
+                addView(row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(glyph("sync", 24))
+                    addView(android.widget.Switch(this@MainActivity).apply {
+                        text = "Automatic sync"
+                        contentDescription = "Sync automatically when connected"
+                        textSize = 16f
+                        setTextColor(ink)
+                        minHeight = dp(48)
+                        switchPadding = dp(8)
+                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                        trackTintList = android.content.res.ColorStateList(
+                            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                            intArrayOf(accent, muted),
+                        )
+                        isChecked = enabled
+                        setOnCheckedChangeListener { _, checked -> autoSync.setEnabled(checked) }
+                    }, weighted().apply { marginStart = dp(12) })
                 })
-                addView(button("Sync now", primary = true) { sync() }.apply { isEnabled = !syncing })
+                addView(line())
+                label(origin, 14, color = muted)
+                label(if (syncing) "Syncing…" else store.syncStatus(), 14, color = muted)
+                addView(actionRow("Sync now", "sync", primary = true) { sync() }.apply { isEnabled = !syncing })
             }
+            addView(actionRow(if (origin == null) "Pair laptop" else "Update pairing", "cloud") { pair() }
+                .apply { isEnabled = !syncing })
         }
         val suggestions = store.suggestions()
         if (suggestions.isEmpty()) return
-        content.label("Suggested merchant rules", 21, bold = true)
+        content.section("Suggested merchant rules")
         for (suggestion in suggestions) {
             content.card().apply {
                 label(suggestion.merchantKey, 17, bold = true)
                 label(categories[suggestion.category] ?: suggestion.category, 16)
-                addView(button("Accept suggestion") { reviewSuggestion(suggestion, true) })
-                addView(button("Dismiss suggestion") { reviewSuggestion(suggestion, false) })
+                addView(actionRow("Accept suggestion", "check") { reviewSuggestion(suggestion, true) })
+                addView(actionRow("Dismiss suggestion", "delete") { reviewSuggestion(suggestion, false) })
             }
         }
     }
@@ -735,52 +1068,146 @@ class MainActivity : Activity() {
 
     private fun form() = column().apply { setPadding(dp(20), dp(8), dp(20), 0) }
 
+    private fun EditText.onChange(action: (String) -> Unit) {
+        addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = action(s.toString())
+        })
+    }
+
     private fun LinearLayout.field(hint: String, monetary: Boolean = false): EditText {
         val field = EditText(this@MainActivity).apply {
             this.hint = hint
             setSingleLine()
             if (monetary) {
-                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                // A locale-specific digit filter can silently turn a pasted 75,50 into 7550.
+                // Keep the decimal keypad, then validate the complete original string on save.
+                setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
             }
         }
         addView(field)
         return field
     }
 
+    private fun kr(amount: Long) = money(amount).removeSuffix(" SEK") + " kr"
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun touch(color: Int, radius: Int) = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(tone(0x260B663F, 0x26D2FFB6)), rounded(color, radius), rounded(Color.WHITE, radius)
+    )
+
+    private fun glyph(name: String, size: Int = 22, color: Int = ink) = android.widget.ImageView(this).apply {
+        setImageDrawable(budgetIcon(name, color, dp(size)))
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun badge(name: String) = glyph(name, 21, onLime).apply {
+        val tint = when (name) {
+            "groceries" -> 0xFFDDF6BF
+            "fun" -> 0xFFE9DDFC
+            "household" -> 0xFFDDECFD
+            "merchant" -> 0xFFFCE2DA
+            "buffer" -> 0xFFFCEBC5
+            "fixed" -> 0xFFD4EEE6
+            else -> 0xFFE7ECE7
+        }
+        setPadding(dp(11), dp(11), dp(11), dp(11))
+        background = rounded(tint.toInt(), 24)
+    }
+
+    private fun line() = android.view.View(this).apply {
+        setBackgroundColor(border)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(1, dp(1)))
+    }
+
     private fun text(value: String, size: Int, bold: Boolean = false, color: Int = ink) = TextView(this).apply {
-        this.text = value
+        text = value
+        fontFeatureSettings = "tnum"
         textSize = size.toFloat()
         setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        includeFontPadding = false
+        if (bold) {
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.018f
+        }
     }
 
     private fun LinearLayout.label(value: String, size: Int, bold: Boolean = false, color: Int = ink) {
         addView(text(value, size, bold, color).apply { setPadding(0, dp(4), 0, dp(4)) })
     }
 
+    private fun LinearLayout.section(title: String) {
+        addView(text(title, 21, true).apply { setPadding(dp(3), dp(16), 0, dp(10)) })
+    }
+
     private fun LinearLayout.card(): LinearLayout {
         val card = column().apply {
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(12).toFloat()
-            }
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(surface, 19)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
         }
-        addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(6)
-            bottomMargin = dp(8)
-        })
+        addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return card
     }
 
     private fun button(title: String, primary: Boolean = false, action: () -> Unit) = Button(this).apply {
         text = title
         isAllCaps = false
-        if (primary) {
-            backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
-            setTextColor(Color.WHITE)
-        }
+        textSize = 16f
+        includeFontPadding = false
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(11), dp(9), dp(11), dp(9))
+        backgroundTintList = null
+        stateListAnimator = null
+        background = touch(if (primary) primaryFill else Color.TRANSPARENT, 13)
+        setTextColor(if (primary) onPrimary else accent)
         setOnClickListener { action() }
+    }
+
+    private fun iconButton(icon: String, label: String, size: Int = 24, tint: Int = ink, action: () -> Unit) =
+        button("", action = action).apply {
+            contentDescription = label
+            val inset = dp((48 - size) / 2)
+            setPadding(inset, 0, inset, 0)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setCompoundDrawablesWithIntrinsicBounds(budgetIcon(icon, tint, dp(size)), null, null, null)
+            gravity = Gravity.CENTER
+        }
+
+    private fun actionRow(title: String, icon: String, primary: Boolean = false, action: () -> Unit) =
+        button(title, primary, action).apply {
+            val tint = if (primary) onPrimary else ink
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            compoundDrawablePadding = dp(11)
+            setCompoundDrawablesWithIntrinsicBounds(
+                budgetIcon(icon, tint, dp(22)), null, budgetIcon("next", tint, dp(18)), null,
+            )
+            setTextColor(tint)
+            background = touch(if (primary) primaryFill else raised, 13)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(5)
+                bottomMargin = dp(5)
+            }
+        }
+
+    private fun meter(remaining: Long, total: Long, hero: Boolean = false) = android.view.View(this).apply {
+        val ratio = if (total > 0) remaining.toDouble() / total else 0.0
+        val fill = if (remaining < 0) 0xFFF49E87.toInt() else if (hero) lime else 0xFF96D941.toInt()
+        val track = if (hero) 0xFF487563.toInt() else border
+        val bar = android.graphics.drawable.ClipDrawable(rounded(fill, 9), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+        background = android.graphics.drawable.LayerDrawable(arrayOf(rounded(track, 9), bar))
+        bar.level = if (remaining < 0) 10000 else (ratio.coerceIn(0.0, 1.0) * 10000).toInt()
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (hero) 11 else 7)).apply {
+            topMargin = dp(if (hero) 8 else 5)
+        }
     }
 
     companion object {
