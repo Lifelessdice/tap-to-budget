@@ -6,6 +6,12 @@ Tap to Budget captures supported payment alerts, calculates monthly allowances o
 
 **Developer preview.** The Android companion and laptop service have synthetic tests. Real Swedish Google Wallet notifications and on-device background sync still need verification.
 
+| Monthly budget | Search purchases | Quick entry |
+| --- | --- | --- |
+| ![Budget overview](docs/screenshots/budget.png) | ![Search and review](docs/screenshots/purchases-dark.png) | ![Manual purchase](docs/screenshots/add-purchase.png) |
+
+These Android views use synthetic purchases. On the phone, tap **+** to record a purchase, choose a category or apply an existing rule automatically. Search by merchant or category in **Purchases**. On the [desktop dashboard](docs/screenshots/dashboard-dark.png), select a category to inspect net spending, adjust the layout or preview how a purchase would affect the budget without saving it.
+
 On Android, open **Tap to Budget → Settings → Preview sample purchase** to try categorisation without spending. **Test notification capture** checks a local Android alert and reports the result in Settings. Both checks leave the purchase history and sync queue untouched. See the [Android walkthrough](android/README.md#test-capture-without-a-purchase) for permissions and device checks.
 
 ## Test the API in a browser
@@ -53,6 +59,8 @@ Choose **Remember this merchant** to apply the same rule on the next visit, even
 ## Project documents
 
 - [Product scope and acceptance tests](docs/product.md)
+- [Design system and visual baselines](DESIGN.md)
+- [Prioritised roadmap](docs/roadmap.md)
 - [Architecture and reuse decisions](docs/architecture.md)
 - [Candidate comparison](docs/research.md)
 - [Sync protocol](docs/sync.md)

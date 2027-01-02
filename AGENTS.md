@@ -4,6 +4,7 @@ Read [STATUS.md](STATUS.md), [product scope](docs/product.md) and the [architect
 
 ## Project rules
 
+- Read [DESIGN.md](DESIGN.md) before changing any interface. Its layout, money, accessibility and privacy rules apply to both Android and web. Run the shared color and contrast checks, review light and dark synthetic screenshots, and update the design document and affected baselines together. Keep third-party reference captures private.
 - Reuse existing tools and documented APIs first. Check upstream licences and keep notices. Record decisions and evidence for any custom component.
 - Delegate distinct tasks when doing so improves speed or quality. Use the least expensive model and lowest reasoning effort that reliably fits each task. Keep context short, avoid duplicate investigation and reserve stronger models for difficult decisions or failed checks. The lead reviews results.
 - This is a public repository. Keep real financial information, personal settings, credentials, private notes, raw alerts, statement exports and backups out of the entire Git history. Review staged files and use synthetic data for tests, screenshots and demonstrations.
