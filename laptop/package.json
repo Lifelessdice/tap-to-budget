@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/main.ts serve",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test test/*.test.ts test/*.test.mjs",
     "check": "tsc --noEmit",
     "budget": "node src/main.ts",
     "actual": "node src/host.ts",

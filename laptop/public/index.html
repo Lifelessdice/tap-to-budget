@@ -3,53 +3,161 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Tap to Budget</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <header>
-      <span class="logo" aria-hidden="true">↘</span>Tap to Budget<button type="button" id="lock" hidden>
-        Lock
-      </button>
+      <div class="wrap toolbar">
+        <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+          <rect width="40" height="40" rx="12" fill="#104936" />
+          <path fill="#8de6bd" d="M8 14l19-6 2 6z" />
+          <rect x="7" y="13" width="26" height="18" rx="4" fill="#fff1d6" />
+          <path d="M27 18h7v8h-7a4 4 0 1 1 0-8" fill="#104936" />
+          <circle cx="27" cy="22" r="1.7" fill="#8de6bd" />
+        </svg>
+        <span class="brand">Tap to Budget</span>
+        <button type="button" id="lock" hidden>Lock</button>
+      </div>
     </header>
-    <main>
-      <section id="pair">
+    <main class="wrap">
+      <section id="pair" class="panel">
         <h1>Open your budget</h1>
-        <p>Enter the pairing token from the laptop. It stays in this tab until you lock or reload.</p>
-        <form id="login">
-          <label for="token">Pairing token</label
-          ><input type="password" autocomplete="off" id="token" required /><button>Unlock</button>
+        <p>Use your laptop pairing token. It stays in this tab until you lock or reload.</p>
+        <form id="login" autocomplete="off">
+          <label for="token">Pairing token</label>
+          <input type="password" autocomplete="off" id="token" spellcheck="false" required />
+          <button class="primary">Unlock</button>
         </form>
       </section>
       <p role="alert" id="error"></p>
       <section id="dashboard" hidden>
-        <div class="row">
+        <div class="toolbar period-row">
           <h1>Spending</h1>
-          <input aria-label="Budget month" type="month" id="period" /><button id="refresh" type="button">
-            Refresh
-          </button>
+          <input aria-label="Budget month" type="month" id="period" />
+          <button type="button" id="today" hidden>This month</button>
+          <button id="refresh" type="button">Refresh</button>
+          <button id="layout-toggle" type="button" aria-expanded="false" aria-controls="layout-choices">Layout</button>
         </div>
-        <section class="main">
-          <div class="label">Variable budget left</div>
-          <strong id="remaining"></strong>
-          <p id="pace"></p>
-          <div class="track"><div id="bar"></div></div>
-          <p id="basis"></p>
-        </section>
-        <div class="stats">
-          <div>Recorded spending<b id="spent"></b></div>
-          <div>Awaiting a category<b id="unassigned"></b></div>
-          <div>Cash limit after reserves<b id="safe"></b></div>
+        <fieldset class="panel toolbar" id="layout-choices" hidden>
+          <legend>Show on this browser</legend>
+          <label><input type="checkbox" checked data-panel="outlook" /> Spending pace</label>
+          <label><input type="checkbox" checked data-panel="highlights" /> Highlights</label>
+          <label><input type="checkbox" checked data-panel="planner" /> Purchase planner</label>
+        </fieldset>
+        <div id="numbers" hidden>
+          <div class="layout">
+            <section class="panel main">
+              <div class="toolbar">
+                <h2>Left to spend</h2>
+                <span id="days"></span>
+              </div>
+              <strong id="remaining" class="figure"></strong>
+              <div class="track"><div id="bar"></div></div>
+              <p id="basis"></p>
+              <div class="pair-row" id="pace">
+                <div>Daily budget<b id="daily"></b></div>
+                <div><span id="duration"></span><b id="weekly"></b></div>
+              </div>
+            </section>
+            <section id="outlook" class="panel outlook">
+              <div class="toolbar">
+                <h2>Spending pace</h2>
+                <span class="badge" id="trend"></span>
+              </div>
+              <div class="item"><span>Variable budget used</span><b id="used"></b></div>
+              <div class="item" id="target-row"><span>Even pace through today</span><b id="target"></b></div>
+              <div class="forecast">
+                <span id="forecast-label">Estimated month-end budget left</span>
+                <b id="forecast"></b>
+                <p id="explain"></p>
+              </div>
+            </section>
+          </div>
+          <div class="stats panel" id="highlights">
+            <div>Groceries left<b id="groceries"></b></div>
+            <div>Fun left<b id="fun"></b></div>
+            <div>Spending after refunds<b id="spent"></b></div>
+            <div>Awaiting a category<b id="unassigned"></b></div>
+          </div>
+          <div class="layout details">
+            <div class="planning-stack">
+              <section id="planner" class="panel planner" aria-labelledby="plan-title">
+                <div class="toolbar">
+                  <h2 id="plan-title">Plan a purchase</h2>
+                  <button type="button" id="clear">Clear</button>
+                </div>
+                <p>Try an amount privately in this tab. Nothing is saved or sent.</p>
+                <div class="fields">
+                  <label
+                    >Amount (SEK)<input
+                      autocomplete="off"
+                      spellcheck="false"
+                      id="amount"
+                      inputmode="decimal"
+                      maxlength="23"
+                      placeholder="0,00"
+                  /></label>
+                  <label
+                    >Category<select id="category">
+                      <option value="unknown">Uncategorised</option>
+                      <option value="groceries">Groceries</option>
+                      <option value="fun">Fun</option>
+                      <option value="household">Household</option>
+                      <option value="miscellaneous">Other</option>
+                      <option value="buffer">Buffer</option>
+                    </select></label
+                  >
+                </div>
+                <div aria-live="polite" aria-atomic="true">
+                  <p id="plan-message"></p>
+                  <div id="after" hidden>
+                    <div class="item">Budget after purchase<b id="after-total"></b></div>
+                    <div class="item" id="after-row">
+                      <span id="after-label"></span><b id="after-category"></b>
+                    </div>
+                    <div class="item">Daily budget<b id="after-daily"></b></div>
+                    <div class="item"><span id="after-duration"></span><b id="after-weekly"></b></div>
+                    <p id="after-cash"></p>
+                  </div>
+                </div>
+              </section>
+              <section class="panel cash">
+                <div class="toolbar">
+                  <h2>Cash after reserves</h2>
+                  <b id="safe"></b>
+                </div>
+                <p id="cash-detail"></p>
+              </section>
+              <footer>
+                <p id="status"></p>
+                <p id="fresh"></p>
+                <p>Totals include pending purchases received by the laptop. Unsynced phone entries appear after sync.</p>
+              </footer>
+            </div>
+            <section class="panel">
+              <h2>Category balances</h2>
+              <div id="category-chart" hidden>
+                <div class="category-chart-top">
+                  <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                    <circle class="category-track" cx="60" cy="60" r="48" />
+                    <g id="category-arcs" transform="rotate(-90 60 60)"></g>
+                  </svg>
+                  <div id="category-detail" aria-live="polite" aria-atomic="true">
+                    <span id="category-selection"></span>
+                    <b id="category-spent"></b>
+                    <p id="category-left"></p>
+                  </div>
+                </div>
+                <p id="category-explain"></p>
+              </div>
+              <div id="category-columns" aria-hidden="true" hidden><span>Category</span><span>Budget left</span></div>
+              <div id="categories"></div>
+            </section>
+          </div>
         </div>
-        <h2>Category balances</h2>
-        <div id="categories"></div>
-        <p id="status"></p>
-        <p id="fresh"></p>
-        <p id="notice">
-          Includes pending purchases recorded on this laptop. Purchases still on the phone will appear after
-          sync.
-        </p>
       </section>
     </main>
   </body>

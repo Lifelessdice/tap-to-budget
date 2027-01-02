@@ -11,6 +11,16 @@ Run the following commands from `laptop` with Node.js 24.12 or newer. Store only
 
 The default home is `.local/budget` at the project root. Set `TTB_HOME` to use a different private directory. The SQLite database, configuration and pairing secret are ordinary local files. Protect the folder with OS permissions and device encryption. Git exclusions prevent accidental staging and do not encrypt files.
 
+## Dashboard planning
+
+Choose **Layout** to hide or show Spending pace, Highlights and the Purchase planner. Only hidden panel names persist in browser storage. Closing the planner clears its inputs. Use **Escape** inside the layout controls to close them. **Lock** removes the token and displayed financial data.
+
+Choose a category by tapping its chart slice or activating its row with Enter or Space. Select it again to return to the total. The ring covers positive net spending. Rows show zero spending and net credits as well. When a server lacks the category breakdown, only balances appear.
+
+After unlocking, select a budget month to view spending and category balances. **Spending pace** compares net variable spending with an even pace through today. The current-month estimate starts on day three when net variable spending is positive and assumes the same pace for the rest of the month. Past months show the closing budget and future months show the plan.
+
+Use **Plan a purchase** to enter a hypothetical amount, such as `75,00` SEK, and optionally choose a category. The preview shows the remaining budget, category balance where selected, and daily and weekly allowances. A current-month cash snapshot also supplies cash-adjusted figures when available. The preview stays in the browser tab and is never saved or sent. Use **Clear** to reset it. Unsynced phone purchases appear only after sync.
+
 ## Connect the phone
 
 The laptop listens on loopback only. Confirm both devices are signed into your private Tailscale network and the laptop service is running. Use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) for private HTTPS. Keep Funnel disabled and do not expose Actual or the sync port to the internet.

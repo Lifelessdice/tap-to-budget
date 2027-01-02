@@ -1,5 +1,7 @@
 # Private sync v1
 
+The authenticated, read-only `GET /v1/summary` route optionally accepts `?month=YYYY-MM`. In addition to remaining amounts, the response includes `spentByCategory` with signed integer öre per category, including fixed bills. Add all those values and `unknown` to reconcile with `spent`. Split purchases contribute their individual parts. Deleted entries are excluded. The endpoint never supplies merchant text, transaction rows or credentials. Clients can still render balances when an older server omits the breakdown.
+
 Use HTTPS with an authenticated private host. The development server listens on loopback. Send `Authorization: Bearer <pairing token>` and `Content-Type: application/json` to `POST /v1/sync`. Use one phone per budget. Never log the token or the request. This is the private phone-to-laptop channel, separate from the optional AI request.
 
 ```json

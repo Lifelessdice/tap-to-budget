@@ -157,6 +157,9 @@ export function summary(plan: Plan, entries: Entry[], now: Date, month = dateKey
       uncategorisedCount++;
     }
   }
+  const spentByCategory = Object.fromEntries(
+    categories.map((category) => [category, plan[category] - left[category]]),
+  ) as Record<Category, number>;
   // Reserve unpaid bills. An excess above the fixed reservation is real spending.
   const remaining = plan.total - spent - Math.max(0, left.fixed);
   const daily = daysLeft ? Math.floor(Math.max(0, remaining) / daysLeft) : 0;
@@ -178,6 +181,7 @@ export function summary(plan: Plan, entries: Entry[], now: Date, month = dateKey
     total: plan.total,
     reserved: plan.fixed,
     spent,
+    spentByCategory,
     remaining,
     left,
     unknown,
