@@ -25,13 +25,25 @@
     <main class="wrap">
       <section id="pair" class="panel">
         <h1>Open your budget</h1>
-        <p>Use your laptop pairing token. It stays in this tab until you lock or reload.</p>
+        <p>Enter your laptop pairing token. Leave the box unchecked for access in this tab only.</p>
         <form id="login" autocomplete="off">
           <label for="token">Pairing token</label>
           <input type="password" autocomplete="off" id="token" spellcheck="false" required />
+          <label class="remember-option" for="remember">
+            <input type="checkbox" id="remember" aria-describedby="remember-hint" />
+            Remember this browser for 30 days
+          </label>
+          <p id="remember-hint">Anyone using this browser profile can view your budget. Lock forgets this browser.</p>
           <button class="primary">Unlock</button>
         </form>
+        <details id="local-approval" hidden>
+          <summary>Pair from this laptop without a token</summary>
+          <p>Only approve a browser you control. Run this command in the project folder, then finish pairing within two minutes.</p>
+          <code id="approval-command"></code>
+          <button type="button" id="redeem">Remember this browser for 30 days</button>
+        </details>
       </section>
+      <p id="opening" role="status" hidden>Opening your budget…</p>
       <p role="alert" id="error"></p>
       <section id="dashboard" hidden>
         <div class="toolbar period-row">

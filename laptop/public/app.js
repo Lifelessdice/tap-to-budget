@@ -75,7 +75,11 @@ function startDashboard() {
   const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' });
   const date = (s) => new Date(s).toLocaleString('en-GB', { timeZone: 'Europe/Stockholm' });
   const original = el('dashboard').cloneNode(true);
+  const deviceKey = 'ttb.dashboardDevice.v1';
+  const sessionUrl = '/v1/dashboard/session';
   let token = '',
+    device = '',
+    requestId = '',
     counter = 0,
     snapshot = null,
     pinnedMonth = '',
@@ -84,18 +88,52 @@ function startDashboard() {
     el(id).textContent = sek(value);
     el(id).classList.toggle('over', value < 0);
   }
-  function lock() {
+  function storedDevice() {
+    try {
+      return localStorage.getItem(deviceKey) ?? '';
+    } catch {
+      return '';
+    }
+  }
+  function forget(id) {
+    try {
+      if (id && storedDevice() === id) localStorage.removeItem(deviceKey);
+    } catch {
+      // The server also revokes access when Lock is used.
+    }
+  }
+  function resetView() {
     token = '';
+    device = '';
+    requestId = '';
+    el('local-approval').open = false;
+    el('approval-command').textContent = '';
     counter++;
     snapshot = null;
     pinnedMonth = '';
     selectedCategory = '';
     el('login').reset();
+    el('opening').hidden = true;
     el('dashboard').replaceWith(original.cloneNode(true));
     el('pair').hidden = false;
     el('lock').hidden = true;
     el('error').textContent = '';
     el('token').focus();
+  }
+  function lock() {
+    const id = device;
+    forget(id);
+    resetView();
+    if (!id) return;
+    const run = counter;
+    fetch(sessionUrl, {
+      method: 'DELETE', headers: { 'X-Dashboard-Device': id },
+      redirect: 'error', keepalive: true,
+    }).then((response) => {
+      if (!response.ok && response.status !== 401) throw Error();
+    }).catch(() => {
+      if (run === counter) el('error').textContent = 'Locked locally. The laptop could not confirm sign-out.';
+    });
   }
   function clearPlan() {
     el('amount').value = '';
@@ -374,30 +412,47 @@ function startDashboard() {
       : 'No phone sync yet';
   }
 
-  async function load() {
+  async function load(notice = '') {
+    if (!token && !device) return;
     const run = ++counter;
     try {
+      const path = device ? '/v1/dashboard/summary' : '/v1/summary';
       const response = await fetch(
-        '/v1/summary' + (pinnedMonth ? '?month=' + encodeURIComponent(pinnedMonth) : ''),
+        path + (pinnedMonth ? '?month=' + encodeURIComponent(pinnedMonth) : ''),
         {
-          headers: { Authorization: 'Bearer ' + token },
+          headers: device ? { 'X-Dashboard-Device': device } : { Authorization: 'Bearer ' + token },
           cache: 'no-store',
           redirect: 'error',
+          signal: AbortSignal.timeout(15000),
         },
       );
       if (run !== counter) return;
       if (response.status === 401) {
-        lock();
-        el('error').textContent = 'Check your pairing token.';
+        const saved = device;
+        forget(saved);
+        if (saved && token) {
+          device = '';
+          return load('Opened once. This browser did not accept remembered access.');
+        }
+        resetView();
+        el('error').textContent = saved ? 'Remembered access ended. Enter your pairing token again.' : 'Check your pairing token.';
         return;
       }
       if (!response.ok) throw Error();
       const d = await response.json();
       if (run !== counter) return;
+      if (device) token = '';
+      el('opening').hidden = true;
       render(d);
-      el('error').textContent = '';
+      el('error').textContent = notice;
     } catch {
-      if (run === counter) el('error').textContent = 'Could not refresh. Figures may be out of date.';
+      if (run !== counter) return;
+      if (el('dashboard').hidden) {
+        resetView();
+        el('error').textContent = 'Could not reach your laptop. Retry by reloading the page.';
+      } else {
+        el('error').textContent = 'Could not refresh. Figures may be out of date.';
+      }
     }
   }
   function chooseMonth(value) {
@@ -444,24 +499,110 @@ function startDashboard() {
       }
     };
   }
-  el('login').onsubmit = (e) => {
-    e.preventDefault();
-    token = el('token').value.trim();
-    el('token').value = '';
+  function prepareDashboard() {
+    el('pair').hidden = true;
+    el('opening').hidden = false;
+    el('error').textContent = '';
     wireLayout();
     el('period').onchange = (event) => chooseMonth(event.target.value);
     el('today').onclick = () => chooseMonth('');
-    el('refresh').onclick = load;
+    el('refresh').onclick = () => load();
     el('amount').oninput = el('category').onchange = updatePlan;
     el('clear').onclick = () => {
       clearPlan();
       el('amount').focus();
     };
-    load();
+  }
+  function newDevice() {
+    return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  }
+  async function signIn(localId = '') {
+    const remember = localId || el('remember').checked;
+    token = localId ? '' : el('token').value.trim();
+    el('token').value = '';
+    if (!token && !localId) {
+      el('error').textContent = 'Enter your pairing token.';
+      return;
+    }
+    prepareDashboard();
+    if (!remember) return load();
+    const run = ++counter;
+    try {
+      // The origin identifier alone grants no access. The session cookie stays HttpOnly.
+      const id = localId || newDevice();
+      const headers = { 'X-Dashboard-Device': id };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const response = await fetch(sessionUrl, {
+        method: 'POST',
+        headers,
+        redirect: 'error', signal: AbortSignal.timeout(15000),
+      });
+      if (run !== counter) return;
+      if (response.status === 401) {
+        if (localId) {
+          el('opening').hidden = true;
+          el('pair').hidden = false;
+          el('error').textContent = 'Approval missing or expired. Approve the command above and try again.';
+          return;
+        }
+        resetView();
+        el('error').textContent = 'Check your pairing token.';
+        return;
+      }
+      if (!response.ok) throw Error();
+      localStorage.setItem(deviceKey, id);
+      device = id;
+      requestId = '';
+      el('local-approval').open = false;
+    } catch {
+      if (run !== counter) return;
+      if (localId) {
+        resetView();
+        el('error').textContent = 'Could not pair. Check the connection and browser storage settings.';
+        return;
+      }
+      return load('Opened once. Remembered access is unavailable in this browser.');
+    }
+    return load();
+  }
+  function reopen() {
+    device = storedDevice();
+    if (device) {
+      prepareDashboard();
+      load();
+    }
+  }
+  el('login').onsubmit = (e) => {
+    e.preventDefault();
+    signIn();
   };
+  if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) && crypto.subtle) {
+    const approval = el('local-approval');
+    approval.hidden = false;
+    approval.ontoggle = async () => {
+      el('approval-command').textContent = '';
+      el('redeem').disabled = true;
+      requestId = '';
+      if (!approval.open) return;
+      const id = newDevice();
+      requestId = id;
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+      if (id !== requestId || !approval.open) return;
+      const code = Array.from(new Uint8Array(hash, 0, 12), (n) => n.toString(16).padStart(2, '0')).join('');
+      el('approval-command').textContent = 'npm --prefix laptop run budget -- approve-browser ' + code;
+      el('redeem').disabled = false;
+    };
+    el('redeem').onclick = () => { if (requestId) signIn(requestId); };
+  }
   el('lock').onclick = lock;
-  window.addEventListener('pagehide', lock);
+  window.addEventListener('pagehide', resetView);
+  window.addEventListener('pageshow', (event) => { if (event.persisted) reopen(); });
+  window.addEventListener('storage', (event) => {
+    if (device && (event.key === deviceKey || event.key === null) && storedDevice() !== device) resetView();
+  });
+  reopen();
   setInterval(() => {
-    if (token && !document.hidden) load();
+    if ((token || device) && !document.hidden && !el('dashboard').hidden) load();
   }, 30000);
 }

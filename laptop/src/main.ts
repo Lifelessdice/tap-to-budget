@@ -6,6 +6,7 @@ import { check, dateKey, validatePlan, InputError } from './budget.ts';
 import { Store } from './store.ts';
 import { seal, restore } from './backup.ts';
 import { createSyncServer } from './server.ts';
+import { approveBrowser, forgetDashboards } from './dashboard-sessions.ts';
 import { diagnose, signIn, worker } from './worker.ts';
 
 const home = resolve(process.env.TTB_HOME || join(import.meta.dirname, '../../.local/budget'));
@@ -20,7 +21,7 @@ const create = (p: string, data: Buffer | string) => writeFileSync(p, data, { fl
 async function main() {
   if (command === 'help') {
     console.log(
-      'init <budget.json> | token | serve [--ai] | summary [YYYY-MM] | budget <YYYY-MM> <file> | import <csv> | review | confirm <reference> <id> | split <id> <parts.json> | push | export <file> | backup <file> | restore <file>',
+      'init <budget.json> | token | approve-browser <code> | forget-browsers | serve [--ai] | summary [YYYY-MM] | budget <YYYY-MM> <file> | import <csv> | review | confirm <reference> <id> | split <id> <parts.json> | push | export <file> | backup <file> | restore <file>',
     );
     return;
   }
@@ -104,6 +105,14 @@ async function main() {
         process.once('SIGTERM', stop);
         break;
       }
+      case 'approve-browser':
+        approveBrowser(store, args[0]);
+        console.log('Approved one local dashboard. Finish pairing in the requesting tab within two minutes.');
+        break;
+      case 'forget-browsers':
+        forgetDashboards(store);
+        console.log('Remembered dashboard sessions revoked. Phone pairing unchanged.');
+        break;
       case 'summary':
         console.log(JSON.stringify(store.month(plan, new Date(), args[0]), null, 2));
         break;

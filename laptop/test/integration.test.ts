@@ -235,6 +235,7 @@ test('encrypted backup restores into a new file, rejects wrong key and overwrite
   const copy = join(folder, 'copy.sqlite'),
     archive = join(folder, 'encrypted'),
     dest = join(folder, 'restored.sqlite');
+  s.db.exec("INSERT INTO settings VALUES ('dashboard:example', '1'), ('browser-approval:example', '2')");
   await backup(s.db, copy);
   const phrase = 'synthetic backup only';
   writeFileSync(archive, seal(readFileSync(copy), phrase));
@@ -244,6 +245,9 @@ test('encrypted backup restores into a new file, rejects wrong key and overwrite
   const restored = new Store(dest);
   try {
     assert.deepEqual(restored.entries(), s.entries());
+    assert.equal(restored.db.prepare("SELECT 1 FROM settings WHERE key LIKE '%:example'").get(), undefined);
+    assert.deepEqual(restored.db.prepare("SELECT value FROM settings WHERE key='sync'").get(),
+      s.db.prepare("SELECT value FROM settings WHERE key='sync'").get());
   } finally {
     restored.close();
   }

@@ -14,6 +14,8 @@ This file governs every Android and dashboard change. It works alongside [produc
 
 [Dark budget](docs/screenshots/budget-dark.png) · [Light purchase history](docs/screenshots/purchases.png) · [Settings with simulated notification access](docs/screenshots/settings-dark.png)
 
+[Browser pairing on a narrow screen](docs/screenshots/pair-light.png) · [Desktop pairing in dark mode](docs/screenshots/pair-dark.png)
+
 ## Required behaviour
 
 1. Use integer öre for calculations and the Stockholm calendar for dates. Display Swedish grouping, a decimal comma, two decimal places and the currency, for example **1 234,50 kr**. Keep minus signs visible. Use tabular figures and right-align comparable values.
@@ -26,6 +28,7 @@ This file governs every Android and dashboard change. It works alongside [produc
 
 - **Android** uses a single column with an inset-aware bottom dock. Budget and Purchases flank a central add action. The gear opens Settings. Back returns to the previous destination. Keep native actions at least 48 dp high. Use a labelled search field, review group, categorised list and tappable details. Put rare or destructive actions in details.
 - **Desktop** uses a centered working area up to 1,040 px. Pair budget with spending pace and planning with category analysis. A Layout control can hide optional panels. Retain the core budget, cash caveats, sync status and lock. Store only panel identifiers as display preferences.
+- **Browser access** defaults to one tab. Show the 30-day duration, shared-profile warning and effect of Lock before the user opts in. Keep the laptop approval command collapsed on local connections and omit it on remote connections. A remembered browser opens the summary directly. Never display financial data while authentication is pending.
 - **Narrow web** stacks the panels at 720 px and below. Keep control labels visible and targets at least 44 CSS px. Reflow at 360 px. Never clip monetary values. Preserve keyboard focus after refresh and on closing a panel.
 - **Grouping** uses a 4-unit spacing rhythm with 8–12 units between related controls and 16–24 between sections. Use one surface for related rows, restrained dividers, 12–14 unit control radii and 18–22 unit panel radii. Use thin, consistent line icons. Keep category names beside the icons.
 - **Type** uses the platform sans-serif family with tabular numerals. Use 36–54 for the primary amount, 20–24 for section titles, 15–17 for rows and 13–15 for supporting text, in sp on Android and CSS px on web. Allow text scaling and local reductions for long numbers. Avoid decorative type and all-caps action labels.

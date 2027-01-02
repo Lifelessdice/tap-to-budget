@@ -2,6 +2,7 @@ import { scryptSync, randomBytes, createCipheriv, createDecipheriv } from 'node:
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { check } from './budget.ts';
 import { Store } from './store.ts';
+import { forgetDashboards } from './dashboard-sessions.ts';
 
 const signature = Buffer.from('TTB1');
 function key(passphrase: string, salt: Buffer) {
@@ -39,6 +40,8 @@ export function restore(source: string, dest: string, passphrase: string) {
         'Backup failed integrity check',
       );
       db.entries();
+      // A recovered budget must not inherit remembered browsers or pending approvals.
+      forgetDashboards(db);
     } finally {
       db.close();
     }

@@ -584,8 +584,58 @@ footer {
   gap: 8px;
 }
 
+#login .remember-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+#remember {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#pair #remember-hint {
+  margin: 0 0 4px 30px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 #login button {
   margin-top: 6px;
+}
+
+#local-approval {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+#local-approval summary {
+  padding-block: 14px 10px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+#approval-command {
+  display: block;
+  padding: 12px;
+  margin: 0 0 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+#redeem {
+  width: 100%;
 }
 
 #error,

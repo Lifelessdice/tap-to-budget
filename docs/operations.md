@@ -6,14 +6,23 @@ Run the following commands from `laptop` with Node.js 24.12 or newer. Store only
 
 1. Use `npm ci` on first checkout. Copy `example.json` outside the public repository and edit the copy. All money values are integer öre. Run `npm run budget -- init <path-to-copy>` once. The command creates a random pairing token and an empty SQLite database.
 2. Optionally [set up Actual](actual.md) and start it before the sync server. The local queue persists if Actual is unavailable.
-3. In a private terminal, run `npm run budget -- token`. Start the dashboard with `npm start` and open [127.0.0.1:4786](http://127.0.0.1:4786). The same token authorises sync and dashboard access. It stays in browser memory until lock or reload. Never put it in a URL.
+3. Start the dashboard with `npm start` and open [127.0.0.1:4786](http://127.0.0.1:4786). For one-time access run `npm run budget -- token` in another private terminal in `laptop/`, then use the token to unlock this tab. It stays in memory until lock or reload. The token also authorises phone sync. Never put it in a URL.
 4. Stop foreground services with Ctrl+C. Restart them after a reboot. To opt into AI, follow the [sign-in guide](ai.md). The normal start command makes no AI requests.
 
 The default home is `.local/budget` at the project root. Set `TTB_HOME` to use a different private directory. The SQLite database, configuration and pairing secret are ordinary local files. Protect the folder with OS permissions and device encryption. Git exclusions prevent accidental staging and do not encrypt files.
 
+## Remember a browser
+
+Choose one of these options on a personal device. Anyone using this browser profile can view the dashboard while access lasts. Reopen the same address in the same browser profile. The local address and the private HTTPS address have separate permissions.
+
+- **On the laptop**, open **Pair from this laptop without a token**. Run the approval command shown in that tab from a terminal at the project root. Approve only the code displayed on your own local dashboard. Select **Remember this browser for 30 days** within two minutes. Each approval works once and replaces any previous pending approval.
+- **With a pairing token**, check **Remember this browser for 30 days** before unlocking. Leave it unchecked on a shared computer.
+
+Closing the tab or restarting the service preserves remembered access for up to 30 days from pairing. Clearing site data or using a private window can end it sooner. **Lock** clears the local browser identifier and displayed figures, and requests revocation from the server. Other remembered tabs at this address lock too. If the laptop cannot confirm revocation or a device is lost, run `npm run budget -- forget-browsers` from `laptop/` to revoke all remembered sessions and pending approvals. Previously displayed data on other devices disappears when they check the server again. The phone stays paired.
+
 ## Dashboard planning
 
-Choose **Layout** to hide or show Spending pace, Highlights and the Purchase planner. Only hidden panel names persist in browser storage. Closing the planner clears its inputs. Use **Escape** inside the layout controls to close them. **Lock** removes the token and displayed financial data.
+Choose **Layout** to hide or show Spending pace, Highlights and the Purchase planner. Layout preferences contain only hidden panel names. Closing the planner clears its inputs. Use **Escape** inside the layout controls to close them.
 
 Choose a category by tapping its chart slice or activating its row with Enter or Space. Select it again to return to the total. The ring covers positive net spending. Rows show zero spending and net credits as well. When a server lacks the category breakdown, only balances appear.
 

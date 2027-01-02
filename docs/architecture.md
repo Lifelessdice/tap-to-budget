@@ -40,6 +40,10 @@ Use a stable identity for retrying the same event. Treat a second notification o
 
 ## Integration boundary
 
+Remembered browsers receive read-only access to `GET /v1/dashboard/summary`. Pairing uses the existing bearer or a one-use, two-minute local CLI approval of a browser-generated fingerprint. A successful exchange at `POST /v1/dashboard/session` issues a 30-day Secure, HttpOnly, SameSite=Strict cookie scoped to `/v1/dashboard`. The browser also sends a random, origin-specific identifier in a header because [cookies can be shared across ports](https://www.rfc-editor.org/rfc/rfc6265#section-8.5). Both values are required. See [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [cookie attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
+
+SQLite settings hold an expiry and a keyed digest bound to host, identifier, session secret and current pairing key. Dashboard sessions cannot submit transactions or access the bearer-only summary. Lock deletes local access and sends `DELETE /v1/dashboard/session`. Key rotation invalidates prior sessions and backup restoration removes browser approvals and sessions. No pairing token or budget figures are written to web storage.
+
 Reserve a versioned, authenticated, read-only monthly summary for a future dashboard. Include month, currency, budget remaining, spending, category totals, uncategorised count and last successful sync. Exclude merchant names, raw entries, credentials and account identifiers. The dashboard may be unavailable without interrupting capture.
 
 ## Reuse policy

@@ -32,7 +32,7 @@ npm run budget -- token
 npm start
 ```
 
-Open [the local dashboard](http://127.0.0.1:4786) and enter the token from the private terminal. Keep it secret. Initialisation refuses to replace an existing budget.
+Open [the local dashboard](http://127.0.0.1:4786). On a personal laptop, **Pair from this laptop without a token** lets you approve that browser from a second terminal. You can also enter the private pairing token for one tab or select **Remember this browser for 30 days**. **Lock** forgets that browser. See [access and revocation](docs/operations.md#remember-a-browser). Initialisation refuses to replace an existing budget.
 
 [Android build and phone walkthrough](android/README.md) · [Pairing, budgets and recovery](docs/operations.md) · [Actual setup](docs/actual.md) · [ChatGPT setup](docs/ai.md)
 

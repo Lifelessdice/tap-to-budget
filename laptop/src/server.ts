@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { InputError, check, dateKey, type Plan } from './budget.ts';
 import type { Store } from './store.ts';
+import { dashboardSessions } from './dashboard-sessions.ts';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
@@ -26,6 +27,7 @@ async function readBody(req: IncomingMessage) {
 export function createSyncServer(store: Store, plan: Plan, token: string, onCommit: () => void = () => {}) {
   check(token.length >= 32, 'Missing pairing secret');
   const expected = Buffer.from('Bearer ' + token);
+  const sessions = dashboardSessions(store, token);
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -48,8 +50,19 @@ export function createSyncServer(store: Store, plan: Plan, token: string, onComm
         return;
       }
       const auth = Buffer.from(req.headers.authorization ?? '');
-      if (auth.length !== expected.length || !timingSafeEqual(auth, expected))
-        return send(401, { error: 'Pairing required' });
+      const paired = auth.length === expected.length && timingSafeEqual(auth, expected);
+      const denied = () => send(401, { error: 'Pairing required' });
+      if (url.pathname === '/v1/dashboard/session') {
+        if (req.method === 'POST' && sessions.issue(req, res, paired)) return send(200, { remembered: true });
+        if (req.method === 'DELETE' && sessions.revoke(req, res)) return send(200, { remembered: false });
+        return denied();
+      }
+      if (req.method === 'GET' && (url.pathname === '/v1/dashboard/summary' || url.pathname === '/v1/summary')) {
+        if (url.pathname === '/v1/dashboard/summary' ? !sessions.canRead(req) : !paired) return denied();
+        const now = new Date();
+        return send(200, store.month(plan, now, url.searchParams.get('month') ?? dateKey(now).slice(0, 7)));
+      }
+      if (!paired) return denied();
       if (req.method === 'POST' && url.pathname === '/v1/sync') {
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json')
           return send(415, { error: 'Expected JSON' });
@@ -57,10 +70,6 @@ export function createSyncServer(store: Store, plan: Plan, token: string, onComm
         send(200, result);
         if (result.acknowledged.length) setImmediate(onCommit);
         return;
-      }
-      if (req.method === 'GET' && url.pathname === '/v1/summary') {
-        const now = new Date();
-        return send(200, store.month(plan, now, url.searchParams.get('month') ?? dateKey(now).slice(0, 7)));
       }
       return send(404, { error: 'Unknown route' });
     } catch (e) {
